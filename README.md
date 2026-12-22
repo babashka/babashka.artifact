@@ -119,7 +119,8 @@ To get the directory with all unpacked files, call `directory`:
 
 To distribute a [pod](https://github.com/babashka/pods) without the
 [pod registry](https://github.com/babashka/pod-registry), publish a library with
-a manifest for the pod and load the pod in the library's namespace:
+a manifest for the pod. Set `:file` to the pod executable, such as `my-pod` or
+`my-pod.exe` on Windows. Load the pod in the library's namespace:
 
 ```clojure
 (ns com.example.my-pod
