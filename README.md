@@ -148,6 +148,20 @@ To get the directory with all unpacked files, call `directory`:
 (artifact/directory 'com.example/raylib)
 ```
 
+## Security
+
+The manifest identifies each archive by its SHA-256, like a git SHA identifies a
+commit. After a download, babashka.artifact computes the SHA-256 of the archive
+and only unpacks it if it matches the manifest. Otherwise it throws an
+exception. Making a different archive with the same SHA-256 is called a
+[second-preimage attack](https://en.wikipedia.org/wiki/Preimage_attack) and is
+not computationally feasible.
+
+The manifest itself is pinned by the git SHA or Maven version of the library
+that contains it. In practice this means: you already trust the library and the
+dependency mechanism. The check on the archive is even stronger than the check
+on the library itself.
+
 ## Distribute a babashka pod
 
 To distribute a [pod](https://github.com/babashka/pods) without the
