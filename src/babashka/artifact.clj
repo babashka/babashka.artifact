@@ -3,12 +3,12 @@
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.java.shell :refer [sh]]
             [clojure.string :as str])
   (:import [java.io File IOException]
            [java.net URL]
            [java.nio.file Path]
            [java.security MessageDigest]
+           [java.util List]
            [java.util.zip GZIPInputStream ZipEntry ZipFile]))
 
 (set! *warn-on-reflection* true)
@@ -136,10 +136,15 @@
     (with-open [in (GZIPInputStream. (io/input-stream (fs/file archive)))]
       (io/copy in (fs/file work-dir "artifact.tar")))
     (fs/create-dirs dir)
-    (let [{:keys [exit err]} (sh "tar" "-xof" "artifact.tar" "-C" (fs/file-name dir)
-                                 :dir (fs/file work-dir))]
+    (let [^List command ["tar" "-xof" "artifact.tar" "-C" (fs/file-name dir)]
+          process (-> (ProcessBuilder. command)
+                      (.directory (fs/file work-dir))
+                      (.redirectErrorStream true)
+                      (.start))
+          out (slurp (.getInputStream process))
+          exit (.waitFor process)]
       (when-not (zero? exit)
-        (throw (ex-info (str "tar failed: " (str/trim err)) {:exit exit :err err}))))))
+        (throw (ex-info (str "tar failed: " (str/trim out)) {:exit exit :out out}))))))
 
 (defn- install! [sym {:keys [url] expected :sha256} dir]
   (fs/create-dirs (fs/parent dir))

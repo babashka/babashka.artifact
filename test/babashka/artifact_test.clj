@@ -245,6 +245,29 @@
              (catch ExceptionInfo _))
         (is (empty? (remove #(re-matches #"[0-9a-f]{64}" %) (cached tmp))))))))
 
+(when-not (System/getProperty "babashka.version")
+  (deftest jvm-exit-test
+    (testing "a JVM exits within 20 seconds after unpacking a tar.gz"
+      (fs/with-temp-dir [tmp {}]
+        (let [tgz (write-single-entry-tgz (fs/path tmp "lib.tar.gz") "lib.txt" "hello")
+              _ (write-manifest (fs/path tmp "a") [(entry tgz nil)])
+              classpath (str/join fs/path-separator
+                                  [(System/getProperty "java.class.path") (fs/path tmp "a")])
+              pb (doto (ProcessBuilder.
+                        ^java.util.List
+                        [(str (fs/path (System/getProperty "java.home") "bin" "java"))
+                         "-cp" classpath "clojure.main" "-e"
+                         "(require 'babashka.artifact) (babashka.artifact/directory 'com.example/lib)"])
+                   (.redirectErrorStream true)
+                   (.redirectOutput (fs/file tmp "out.txt")))
+              _ (.put (.environment pb) "BABASHKA_ARTIFACTS_DIR" (str (fs/path tmp "cache")))
+              process (.start pb)
+              exited? (.waitFor process 20 java.util.concurrent.TimeUnit/SECONDS)]
+          (when-not exited?
+            (.waitFor (.destroyForcibly process)))
+          (is exited?)
+          (is (= [(artifact/sha256 tgz)] (cached tmp)) (slurp (fs/file tmp "out.txt"))))))))
+
 (deftest archive-format-test
   (fs/with-temp-dir [tmp {}]
     (let [archive-directory (fn [archive]
