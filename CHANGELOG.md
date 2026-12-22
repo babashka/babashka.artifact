@@ -1,6 +1,6 @@
 # Changelog
 
-[bashka.artifact](https://github.com/babashka/babashka.artifact): download and cache platform-specific binaries for Clojure libraries
+[babashka.artifact](https://github.com/babashka/babashka.artifact): download and cache platform-specific binaries for Clojure libraries
 
 ## 0.1.1
 
