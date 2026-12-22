@@ -2,7 +2,8 @@
 
 [![bb compatible](https://raw.githubusercontent.com/babashka/babashka/master/logo/badge.svg)](https://book.babashka.org#badges)
 
-Download platform-specific binaries declared by a library, on babashka and the JVM.
+Download platform-specific binaries declared by a library, on
+[babashka](https://github.com/babashka/babashka) and the JVM.
 
 Instead of putting big binaries in your library, babashka.artifact lets you
 declare them in a manifest file on the classpath, shipped as a regular git or
@@ -10,8 +11,10 @@ maven dep. This keeps your source artifacts clean and separated from binary
 artifacts. The binary for the user's platform is downloaded on first use,
 checked against its SHA-256 and cached.
 
-I made this library to support distributing binaries for babashka pods and
-babashka.ffi specifically, but it can be used for any purpose.
+I made this library to support distributing binaries for
+[babashka pods](https://github.com/babashka/pods) and
+[babashka.ffi](https://github.com/babashka/ffi) specifically, but it can be used
+for any purpose.
 
 ## Publish an artifact
 
@@ -112,8 +115,9 @@ To get the directory with all unpacked files, call `directory`:
 
 ## Ship a babashka pod
 
-To ship a pod without the pod registry, publish a library with a manifest for the
-pod and load the pod in the library's namespace:
+To ship a [pod](https://github.com/babashka/pods) without the
+[pod registry](https://github.com/babashka/pod-registry), publish a library with
+a manifest for the pod and load the pod in the library's namespace:
 
 ```clojure
 (ns com.example.my-pod
