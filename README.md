@@ -110,6 +110,27 @@ To get the directory with all unpacked files, call `directory`:
 (artifact/directory 'com.example/libtop)
 ```
 
+## Ship a babashka pod
+
+To ship a pod without the pod registry, publish a library with a manifest for the
+pod and load the pod in the library's namespace:
+
+```clojure
+(ns com.example.my-pod
+  (:require [babashka.artifact :as artifact]
+            [babashka.pods :as pods]))
+
+(pods/load-pod (artifact/executable 'com.example/my-pod))
+
+(require '[pod.example.my-pod :as my-pod])
+
+(def run my-pod/run)
+```
+
+Users add the library to `bb.edn` and require `com.example.my-pod`.
+
+For an example, see [clj-kondo-bb](https://github.com/clj-kondo/clj-kondo-bb/tree/babashka-artifact).
+
 ## Download ahead of time
 
 To download the artifacts of all libraries on the classpath:
