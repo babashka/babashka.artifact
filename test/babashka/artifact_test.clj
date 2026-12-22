@@ -94,21 +94,27 @@
 
 (deftest file-test
   (fs/with-temp-dir [tmp {}]
-    (let [file (fn [entries & args]
-                 (let [zip (write-zip (fs/path tmp "lib.zip") entries)]
-                   (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
-                     #(apply artifact/file 'com.example/lib args))))]
-      (testing "file without a path returns the only file"
-        (let [f (file {"tool" "hello"})]
+    (let [file-with (fn [artifact-keys entries & args]
+                      (let [zip (write-zip (fs/path tmp "lib.zip") entries)]
+                        (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                             [(entry zip artifact-keys)])]
+                          #(apply artifact/file 'com.example/lib args))))
+          file (partial file-with nil)]
+      (testing "file without a path returns the :file of the manifest entry"
+        (let [f (file-with {:file "sub/b.txt"} {"a.txt" "a" "sub/b.txt" "b"})]
           (is (string? f))
           (is (fs/absolute? f))
-          (is (= "hello" (slurp f))))
-        (is (= "nested" (slurp (file {"bin/tool" "nested"})))))
+          (is (= "b" (slurp f)))))
+      (testing "a path overrides :file"
+        (is (= "a" (slurp (file-with {:file "sub/b.txt"} {"a.txt" "a" "sub/b.txt" "b"} "a.txt")))))
+      (testing "file throws on an absent :file"
+        (is (thrown-with-msg? ExceptionInfo #"No file c.txt .*Files: a.txt"
+                              (file-with {:file "c.txt"} {"a.txt" "a"}))))
       (testing "file with a path returns that file"
         (is (= "b" (slurp (file {"a.txt" "a" "sub/b.txt" "b"} "sub/b.txt")))))
-      (testing "file without a path throws on two files"
-        (is (thrown-with-msg? ExceptionInfo #"Expected one file .* found 2\. Files: a.txt, sub/b.txt"
-                              (file {"a.txt" "a" "sub/b.txt" "b"}))))
+      (testing "file without a path and :file throws and lists the files"
+        (is (thrown-with-msg? ExceptionInfo #"No :file in the manifest entry of com.example/lib. Files: a.txt"
+                              (file {"a.txt" "a"}))))
       (testing "file throws on an absent path and lists the files"
         (is (thrown-with-msg? ExceptionInfo #"No file c.txt .*Files: a.txt, sub/b.txt"
                               (file {"a.txt" "a" "sub/b.txt" "b"} "c.txt")))

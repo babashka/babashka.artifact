@@ -39,12 +39,14 @@ The contents of an example manifest:
  [{:os :macos
    :arch :aarch64
    :url "https://example.com/libtop-1.2.3-macos-aarch64.zip"
-   :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"}
+   :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"
+   :file "libtop.dylib"}
   {:os :linux
    :arch :aarch64
    :libc :glibc
    :url "https://example.com/libtop-1.2.3-linux-aarch64.zip"
-   :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"}]}
+   :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"
+   :file "libtop.so"}]}
 ```
 
 | Key | Value |
@@ -54,6 +56,7 @@ The contents of an example manifest:
 | `:os` | `:macos`, `:linux` or `:windows`, optional |
 | `:arch` | `:aarch64` or `:x86_64`, optional |
 | `:libc` | `:glibc` or `:musl`, for Linux binaries that need a specific C library, optional |
+| `:file` | path of the main file in the archive, optional |
 
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
 entry is used.
@@ -77,7 +80,7 @@ shasum -a 256 libtop-1.2.3-macos-aarch64.zip
 
 ## Use an artifact
 
-To get a file from an artifact, call `file`:
+To get the `:file` of an artifact, call `file`:
 
 ```clojure
 (ns com.example.top
@@ -86,16 +89,15 @@ To get a file from an artifact, call `file`:
 
 (def ^:private lib
   (delay
-    (ffi/load-library
-     (artifact/file 'com.example/libtop (System/mapLibraryName "top")))))
+    (ffi/load-library (artifact/file 'com.example/libtop))))
 
 (defcfn compute {:library lib} "top_compute" [:int] :int)
 ```
 
-If the artifact contains exactly one file, you can leave out the file name:
+To get another file, pass its path in the archive:
 
 ```clojure
-(artifact/file 'com.example/tool)
+(artifact/file 'com.example/libtop "LICENSE")
 ```
 
 To run a file from an artifact, call `executable`. It makes the file executable
