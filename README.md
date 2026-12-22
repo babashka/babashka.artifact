@@ -70,15 +70,15 @@ Unpacked files are not executable. To run one, call `fs/set-posix-file-permissio
 To download the artifacts of all libraries on the classpath:
 
 ```shell
-bb -x babashka.artifact/prepare!
-clojure -X babashka.artifact/prepare!
+bb -x babashka.artifact/prepare
+clojure -X babashka.artifact/prepare
 ```
 
 To download for another platform:
 
 ```shell
-bb -x babashka.artifact/prepare! --os linux --arch x86_64
-clojure -X babashka.artifact/prepare! :os :linux :arch :x86_64
+bb -x babashka.artifact/prepare --os linux --arch x86_64
+clojure -X babashka.artifact/prepare :os :linux :arch :x86_64
 ```
 
 ## Cache

@@ -183,12 +183,12 @@
        (keep path->symbol)
        distinct))
 
-(defn prepare!
+(defn prepare
   "Downloads the artifact of every manifest on the classpath.
   Returns a map of manifest symbol to the result of resolve.
   opts may hold :os, :arch and :libc to download for another platform."
   {:org.babashka/cli {:coerce {:os :keyword :arch :keyword :libc :keyword}}}
-  ([] (prepare! nil))
+  ([] (prepare nil))
   ([opts]
    (into {}
          (map (fn [sym] [sym (resolve sym opts)]))
