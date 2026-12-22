@@ -27,7 +27,7 @@
                       :developerConnection "scm:git:git@github.com:babashka/babashka.artifact.git"
                       :tag (format "v%s" version)}
                 :pom-data
-                [[:description "Download platform-specific binaries from Clojure libraries"]
+                [[:description "Download and cache platform-specific binaries for Clojure libraries"]
                  [:url "https://github.com/babashka/babashka.artifact"]
                  [:licenses
                   [:license
