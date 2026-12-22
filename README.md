@@ -32,21 +32,25 @@ another name in a group you own.
 > exception. This happens if a library is on the classpath under two names, such
 > as a Clojars dep and a git dep. To fix it, exclude one of them with `:exclusions`.
 
-The contents of an example manifest:
+An example manifest for [raylib](https://github.com/raysan5/raylib):
 
 ```clojure
 {:artifacts
  [{:os :macos
-   :arch :aarch64
-   :url "https://example.com/libtop-1.2.3-macos-aarch64.zip"
-   :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"
-   :file "libtop.dylib"}
+   :url "https://github.com/raysan5/raylib/releases/download/6.0/raylib-6.0_macos.tar.gz"
+   :sha256 "6ae5947fbd36aee4c280e3a2b3e1893316c433e292bda6e94e0f2b037498ad70"
+   :file "raylib-6.0_macos/lib/libraylib.dylib"}
   {:os :linux
-   :arch :aarch64
+   :arch :x86_64
    :libc :glibc
-   :url "https://example.com/libtop-1.2.3-linux-aarch64.zip"
-   :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"
-   :file "libtop.so"}]}
+   :url "https://github.com/raysan5/raylib/releases/download/6.0/raylib-6.0_linux_amd64.tar.gz"
+   :sha256 "b64ba618a19e7da9e9c0e09bb398ecfd477a77d2d7231901bafc8739d27c08d2"
+   :file "raylib-6.0_linux_amd64/lib/libraylib.so"}
+  {:os :windows
+   :arch :x86_64
+   :url "https://github.com/raysan5/raylib/releases/download/6.0/raylib-6.0_win64_msvc16.zip"
+   :sha256 "c93c7dc74576e00e3ee57fa2bd5fd109fbfc5aca87e12046dd7ec2c2268b3f78"
+   :file "raylib-6.0_win64_msvc16/lib/raylib.dll"}]}
 ```
 
 | Key | Value |
@@ -69,13 +73,13 @@ To compute the hash:
 ```clojure
 (require '[babashka.artifact :as artifact])
 
-(artifact/sha256 "libtop-1.2.3-macos-aarch64.zip")
+(artifact/sha256 "raylib-6.0_macos.tar.gz")
 ```
 
 Or from the shell:
 
 ```shell
-shasum -a 256 libtop-1.2.3-macos-aarch64.zip
+shasum -a 256 raylib-6.0_macos.tar.gz
 ```
 
 ## Use an artifact
@@ -83,21 +87,21 @@ shasum -a 256 libtop-1.2.3-macos-aarch64.zip
 To get the `:file` of an artifact, call `file`:
 
 ```clojure
-(ns com.example.top
+(ns com.example.raylib
   (:require [babashka.artifact :as artifact]
             [babashka.ffi :as ffi :refer [defcfn]]))
 
 (def ^:private lib
   (delay
-    (ffi/load-library (artifact/file 'com.example/libtop))))
+    (ffi/load-library (artifact/file 'com.example/raylib))))
 
-(defcfn compute {:library lib} "top_compute" [:int] :int)
+(defcfn random-value {:library lib} "GetRandomValue" [:int :int] :int)
 ```
 
 To get another file, pass its path in the archive:
 
 ```clojure
-(artifact/file 'com.example/libtop "LICENSE")
+(artifact/file 'com.example/raylib "raylib-6.0_macos/LICENSE")
 ```
 
 To run a file from an artifact, call `executable`. It makes the file executable
@@ -112,7 +116,7 @@ if needed:
 To get the directory with all unpacked files, call `directory`:
 
 ```clojure
-(artifact/directory 'com.example/libtop)
+(artifact/directory 'com.example/raylib)
 ```
 
 ## Distribute a babashka pod
