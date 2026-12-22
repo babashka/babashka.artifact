@@ -73,6 +73,27 @@ An example manifest for [raylib](https://github.com/raysan5/raylib):
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
 entry is used.
 
+Some Linux distributions, such as Alpine, use musl instead of glibc. To support
+both, add an entry for each. This example uses a
+[SQLite package](https://www.nuget.org/packages/SourceGear.sqlite3) that contains
+both builds:
+
+```clojure
+{:artifacts
+ [{:os :linux
+   :arch :x86_64
+   :libc :glibc
+   :url "https://api.nuget.org/v3-flatcontainer/sourcegear.sqlite3/3.55.0/sourcegear.sqlite3.3.55.0.nupkg"
+   :sha256 "a07646438d251e0ca8530462518bb09a153a75b5a766002b1743ca46922ada77"
+   :file "runtimes/linux-x64/native/libe_sqlite3.so"}
+  {:os :linux
+   :arch :x86_64
+   :libc :musl
+   :url "https://api.nuget.org/v3-flatcontainer/sourcegear.sqlite3/3.55.0/sourcegear.sqlite3.3.55.0.nupkg"
+   :sha256 "a07646438d251e0ca8530462518bb09a153a75b5a766002b1743ca46922ada77"
+   :file "runtimes/linux-musl-x64/native/libe_sqlite3.so"}]}
+```
+
 To keep symlinks and file permissions, use a tar.gz file. Unpacking it requires
 the `tar` command.
 
