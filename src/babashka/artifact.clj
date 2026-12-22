@@ -4,12 +4,13 @@
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.java.shell :refer [sh]]
             [clojure.string :as str])
   (:import [java.io File IOException]
            [java.net URL]
            [java.nio.file Path]
            [java.security MessageDigest]
-           [java.util.zip ZipEntry ZipFile]))
+           [java.util.zip GZIPInputStream ZipEntry ZipFile]))
 
 (set! *warn-on-reflection* true)
 
@@ -113,9 +114,12 @@
             (recur)))))
     (str/join (map #(format "%02x" %) (.digest digest)))))
 
-(defn- zip-file? [file]
+(defn- archive-format [file]
   (with-open [in (io/input-stream (fs/file file))]
-    (= [0x50 0x4b 0x03 0x04] (vec (repeatedly 4 #(.read in))))))
+    (let [header (vec (repeatedly 4 #(.read in)))]
+      (cond
+        (= [0x50 0x4b 0x03 0x04] header) :zip
+        (= [0x1f 0x8b] (subvec header 0 2)) :tar.gz))))
 
 (defn- unzip [zip dir]
   (let [^Path root (fs/normalize (fs/absolutize dir))]
@@ -126,23 +130,34 @@
                      (throw (ex-info (str "Zip entry outside the target directory: " entry-name)
                                      {:entry entry-name}))))})))
 
+(defn- untar [archive dir]
+  (let [work-dir (fs/parent archive)]
+    (with-open [in (GZIPInputStream. (io/input-stream (fs/file archive)))]
+      (io/copy in (fs/file work-dir "artifact.tar")))
+    (fs/create-dirs dir)
+    (let [{:keys [exit err]} (sh "tar" "-xof" "artifact.tar" "-C" (fs/file-name dir)
+                                 :dir (fs/file work-dir))]
+      (when-not (zero? exit)
+        (throw (ex-info (str "tar failed: " (str/trim err)) {:exit exit :err err}))))))
+
 (defn- install! [sym {:keys [url sha256]} dir]
   (fs/create-dirs (fs/parent dir))
   (let [tmp (fs/create-temp-dir {:dir (fs/parent dir) :prefix ".install"})]
     (try
-      (let [zip (fs/path tmp "artifact.zip")
+      (let [archive (fs/path tmp "artifact")
             out (fs/path tmp "out")]
         (binding [*out* *err*]
           (println (format "Downloading %s from %s" sym url)))
         (with-open [in (.openStream (URL. url))]
-          (io/copy in (fs/file zip)))
-        (let [actual (file-sha256 zip)]
+          (io/copy in (fs/file archive)))
+        (let [actual (file-sha256 archive)]
           (when-not (= (str/lower-case sha256) actual)
             (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url sha256 actual)
                             {:name sym :url url :expected sha256 :actual actual}))))
-        (when-not (zip-file? zip)
-          (throw (ex-info (str "Not a zip file: " url) {:name sym :url url})))
-        (unzip zip out)
+        (case (archive-format archive)
+          :zip (unzip archive out)
+          :tar.gz (untar archive out)
+          (throw (ex-info (str "Not a zip or tar.gz file: " url) {:name sym :url url})))
         (try
           (fs/move out dir {:atomic-move true})
           (catch IOException e
@@ -159,7 +174,7 @@
   opts may hold :os, :arch and :libc to resolve for another platform.
   Throws if the classpath holds no manifest or different manifests for sym, if
   no entry matches the platform, if the download does not match :sha256, or if
-  it is not a zip file."
+  it is not a zip or tar.gz file."
   ([sym] (resolve sym nil))
   ([sym opts]
    (let [artifact (select-artifact sym (read-manifest sym) (platform opts))

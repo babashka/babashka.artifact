@@ -2,6 +2,7 @@
   (:require [babashka.artifact :as artifact]
             [babashka.fs :as fs]
             [clojure.java.io :as io]
+            [clojure.java.shell :refer [sh]]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]])
   (:import [clojure.lang ExceptionInfo]
@@ -139,17 +140,79 @@
                                   (artifact/resolve 'com.example/lib)))
             (is (empty? (cached tmp)))))))))
 
-(deftest non-zip-test
-  (testing "a download in tar.gz format throws and leaves the cache empty"
-    (fs/with-temp-dir [tmp {}]
-      (let [tgz (fs/path tmp "lib.tar.gz")]
-        (with-open [out (GZIPOutputStream. (io/output-stream (fs/file tgz)))]
-          (.write out (.getBytes "hello")))
-        (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry tgz nil)])]
-          (fn []
-            (is (thrown-with-msg? ExceptionInfo #"Not a zip file: .*lib.tar.gz"
-                                  (artifact/resolve 'com.example/lib)))
-            (is (empty? (cached tmp)))))))))
+(defn write-tgz [file dir & paths]
+  (let [{:keys [exit err]} (apply sh "tar" "-czf" (str file) (concat paths [:dir (fs/file dir)]))]
+    (assert (zero? exit) err)
+    file))
+
+(defn write-single-entry-tgz [file ^String entry-name ^String content]
+  (let [header (byte-array 512)
+        put (fn [offset ^String s]
+              (System/arraycopy (.getBytes s) 0 header offset (count s)))
+        body (byte-array 512)]
+    (put 0 entry-name)
+    (put 100 "0000644")
+    (put 108 "0000000")
+    (put 116 "0000000")
+    (put 124 (format "%011o" (count content)))
+    (put 136 "00000000000")
+    (put 148 "        ")
+    (put 156 "0")
+    (put 257 "ustar")
+    (put 263 "00")
+    (put 148 (format "%06o" (reduce + header)))
+    (aset-byte header 154 0)
+    (System/arraycopy (.getBytes content) 0 body 0 (count content))
+    (with-open [out (GZIPOutputStream. (io/output-stream (fs/file file)))]
+      (.write out header)
+      (.write out body)
+      (.write out (byte-array 1024)))
+    file))
+
+(deftest tar-gz-test
+  (fs/with-temp-dir [tmp {}]
+    (let [src (fs/create-dirs (fs/path tmp "src" "in"))
+          resolve-archive (fn [archive]
+                            (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                                 [(entry archive nil)])]
+                              #(artifact/resolve 'com.example/lib)))]
+      (spit (fs/file src "tool") "hello")
+      (when-not (fs/windows?)
+        (fs/set-posix-file-permissions (fs/path src "tool") "rwxr-xr-x")
+        (fs/create-sym-link (fs/path src "link") "tool"))
+      (testing "a tar.gz keeps executable files and symlinks"
+        (let [{:keys [dir]} (resolve-archive (write-tgz (fs/path tmp "lib.tar.gz") src "."))]
+          (is (= "hello" (slurp (fs/file dir "tool"))))
+          (when-not (fs/windows?)
+            (is (fs/executable? (fs/path dir "tool")))
+            (is (fs/sym-link? (fs/path dir "link")))
+            (is (= "hello" (slurp (fs/file dir "link")))))))
+      (testing "the tar entry ../../evil.txt writes no file to the cache directory"
+        (let [ok (resolve-archive (write-single-entry-tgz (fs/path tmp "ok.tar.gz") "ok.txt" "ok"))]
+          (is (= "ok" (slurp (fs/file (:dir ok) "ok.txt")))))
+        (try (resolve-archive (write-single-entry-tgz (fs/path tmp "evil.tar.gz")
+                                                      "../../evil.txt" "evil"))
+             (catch ExceptionInfo _))
+        (is (empty? (remove #(re-matches #"[0-9a-f]{64}" %) (cached tmp))))))))
+
+(deftest archive-format-test
+  (fs/with-temp-dir [tmp {}]
+    (let [resolve-archive (fn [archive]
+                            (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                                 [(entry archive nil)])]
+                              #(artifact/resolve 'com.example/lib)))]
+      (testing "a text file throws and leaves the cache empty"
+        (let [txt (fs/path tmp "lib.txt")]
+          (spit (fs/file txt) "x")
+          (is (thrown-with-msg? ExceptionInfo #"Not a zip or tar.gz file: .*lib.txt"
+                                (resolve-archive txt)))
+          (is (empty? (cached tmp)))))
+      (testing "a gzip file without a tar archive throws and leaves the cache empty"
+        (let [gz (fs/path tmp "lib.gz")]
+          (with-open [out (GZIPOutputStream. (io/output-stream (fs/file gz)))]
+            (.write out (.getBytes "hello")))
+          (is (thrown-with-msg? ExceptionInfo #"tar failed" (resolve-archive gz)))
+          (is (empty? (cached tmp))))))))
 
 (deftest manifest-symbols-test
   (fs/with-temp-dir [tmp {}]

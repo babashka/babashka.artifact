@@ -30,14 +30,17 @@ Use the name of the library, or another name in a group you own.
 
 | Key | Value |
 |---|---|
-| `:url` | URL of a zip file, required |
-| `:sha256` | SHA-256 of the zip file in hex, required |
+| `:url` | URL of a zip or tar.gz file, required |
+| `:sha256` | SHA-256 of that file in hex, required |
 | `:os` | `:macos`, `:linux` or `:windows` |
 | `:arch` | `:aarch64` or `:x86_64` |
 | `:libc` | `:glibc` or `:musl`, Linux only |
 
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
 entry is used. Add your own data under qualified keys.
+
+To ship executable files or symlinks, use a tar.gz file. Unpacking it requires
+the `tar` command. Files from a zip are not executable.
 
 To compute the hash:
 
@@ -62,8 +65,6 @@ To get the directory with the unpacked files, call `resolve`:
 
 (defcfn compute {:library lib} "top_compute" [:int] :int)
 ```
-
-Unpacked files are not executable. To run one, call `fs/set-posix-file-permissions` first.
 
 ## Download ahead of time
 
