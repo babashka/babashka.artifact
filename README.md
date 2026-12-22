@@ -37,7 +37,7 @@ For `<group>/<name>`, use the name of the library that uses the artifact, or
 another name in a group you own.
 
 > [!WARNING]
-> Different manifests for the same `<group>/<name>` on the classpath cause an
+> Conflicting manifests for the same `<group>/<name>` on the classpath cause an
 > exception. To fix it, exclude one of the libraries with `:exclusions`.
 
 An example manifest for [raylib](https://github.com/raysan5/raylib):
