@@ -73,9 +73,10 @@ An example manifest for [raylib](https://github.com/raysan5/raylib):
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
 entry is used.
 
-To support both glibc and musl, the C library of Alpine Linux, add an entry for
-each. This example uses a [SQLite package](https://www.nuget.org/packages/SourceGear.sqlite3)
-that contains both builds:
+Some Linux distributions, such as Alpine, use musl instead of glibc. To support
+both, add an entry for each. This example uses a
+[SQLite package](https://www.nuget.org/packages/SourceGear.sqlite3) that contains
+both builds:
 
 ```clojure
 {:artifacts
