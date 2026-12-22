@@ -1,5 +1,7 @@
 # babashka.artifact
 
+[![bb compatible](https://raw.githubusercontent.com/babashka/babashka/master/logo/badge.svg)](https://book.babashka.org#badges)
+
 Download platform-specific binaries declared by a library, on babashka and the JVM.
 
 Instead of putting big binaries in your library, babashka.artifact lets you
@@ -33,12 +35,12 @@ The contents of an example manifest:
 {:artifacts
  [{:os :macos
    :arch :aarch64
-   :url "https://example.com/libtop-0.1.0-macos-aarch64.zip"
+   :url "https://example.com/libtop-1.2.3-macos-aarch64.zip"
    :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"}
   {:os :linux
    :arch :aarch64
    :libc :glibc
-   :url "https://example.com/libtop-0.1.0-linux-aarch64.zip"
+   :url "https://example.com/libtop-1.2.3-linux-aarch64.zip"
    :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"}]}
 ```
 
@@ -61,13 +63,13 @@ To compute the hash:
 ```clojure
 (require '[babashka.artifact :as artifact])
 
-(artifact/sha256 "libtop-0.1.0-macos-aarch64.zip")
+(artifact/sha256 "libtop-1.2.3-macos-aarch64.zip")
 ```
 
 Or from the shell:
 
 ```shell
-shasum -a 256 libtop-0.1.0-macos-aarch64.zip
+shasum -a 256 libtop-1.2.3-macos-aarch64.zip
 ```
 
 ## Use an artifact
@@ -135,3 +137,7 @@ set `BABASHKA_ARTIFACTS_DIR`.
 bb test
 clojure -M:test
 ```
+
+## License
+
+MIT License. See [LICENSE](LICENSE).
