@@ -38,8 +38,7 @@ another name in a group you own.
 
 > [!WARNING]
 > Different manifests for the same `<group>/<name>` on the classpath cause an
-> exception. This happens if a library is on the classpath under two names, such
-> as a Clojars dep and a git dep. To fix it, exclude one of them with `:exclusions`.
+> exception. To fix it, exclude one of the libraries with `:exclusions`.
 
 An example manifest for [raylib](https://github.com/raysan5/raylib):
 
