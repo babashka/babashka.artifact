@@ -1,5 +1,6 @@
 # babashka.artifact
 
+[![Clojars Project](https://img.shields.io/clojars/v/org.babashka/artifact.svg)](https://clojars.org/org.babashka/artifact)
 [![bb compatible](https://raw.githubusercontent.com/babashka/babashka/master/logo/badge.svg)](https://book.babashka.org#badges)
 
 Download platform-specific binaries declared by a library, on
@@ -15,6 +16,14 @@ I made this library to support distributing binaries for
 [babashka pods](https://github.com/babashka/pods) and
 [babashka.ffi](https://github.com/babashka/ffi) specifically, but it can be used
 for any purpose.
+
+## Install
+
+Add the library to `bb.edn` or `deps.edn`:
+
+```clojure
+{:deps {org.babashka/artifact {:mvn/version "0.1.0"}}}
+```
 
 ## Publish an artifact
 
