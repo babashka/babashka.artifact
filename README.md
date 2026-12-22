@@ -54,6 +54,7 @@ The contents of an example manifest:
 | `:os` | `:macos`, `:linux` or `:windows`, optional |
 | `:arch` | `:aarch64` or `:x86_64`, optional |
 | `:libc` | `:glibc` or `:musl`, for Linux binaries that need a specific C library, optional |
+| `:file` | path of the main file in the archive, optional |
 
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
 entry is used.
@@ -92,7 +93,8 @@ To get a file from an artifact, call `file`:
 (defcfn compute {:library lib} "top_compute" [:int] :int)
 ```
 
-If the artifact contains exactly one file, you can leave out the file name:
+If the manifest entry has a `:file`, or if the artifact contains exactly one file, you
+can leave out the file name:
 
 ```clojure
 (artifact/file 'com.example/tool)

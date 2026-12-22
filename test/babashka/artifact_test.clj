@@ -94,10 +94,19 @@
 
 (deftest file-test
   (fs/with-temp-dir [tmp {}]
-    (let [file (fn [entries & args]
-                 (let [zip (write-zip (fs/path tmp "lib.zip") entries)]
-                   (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
-                     #(apply artifact/file 'com.example/lib args))))]
+    (let [file-with (fn [artifact-keys entries & args]
+                      (let [zip (write-zip (fs/path tmp "lib.zip") entries)]
+                        (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                             [(entry zip artifact-keys)])]
+                          #(apply artifact/file 'com.example/lib args))))
+          file (partial file-with nil)]
+      (testing "file without a path returns the :file of the manifest entry"
+        (is (= "b" (slurp (file-with {:file "sub/b.txt"} {"a.txt" "a" "sub/b.txt" "b"})))))
+      (testing "a path overrides :file"
+        (is (= "a" (slurp (file-with {:file "sub/b.txt"} {"a.txt" "a" "sub/b.txt" "b"} "a.txt")))))
+      (testing "file throws on an absent :file"
+        (is (thrown-with-msg? ExceptionInfo #"No file c.txt .*Files: a.txt"
+                              (file-with {:file "c.txt"} {"a.txt" "a"}))))
       (testing "file without a path returns the only file"
         (let [f (file {"tool" "hello"})]
           (is (string? f))
