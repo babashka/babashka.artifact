@@ -152,8 +152,9 @@ clojure -X babashka.artifact/prepare :os :linux :arch :x86_64
 
 ## Cache
 
-Artifacts are stored in `~/.cache/babashka/artifacts`. To use another directory,
-set `BABASHKA_ARTIFACTS_DIR`.
+Artifacts are stored in `$XDG_CACHE_HOME/babashka/artifacts`, or
+`~/.cache/babashka/artifacts` if `XDG_CACHE_HOME` is not set. To use another
+directory, set `BABASHKA_ARTIFACTS_DIR`.
 
 ## Test
 
