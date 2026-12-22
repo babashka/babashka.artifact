@@ -127,15 +127,6 @@ a manifest for the pod and load the pod in the library's namespace:
 (pods/load-pod (artifact/executable 'com.example/my-pod))
 ```
 
-To use the pod:
-
-```clojure
-(require 'com.example.my-pod)
-(require '[pod.example.my-pod :as my-pod])
-```
-
-For an example, see [clj-kondo-bb](https://github.com/clj-kondo/clj-kondo-bb/tree/babashka-artifact).
-
 ## Download ahead of time
 
 To download the artifacts of all libraries on the classpath:
