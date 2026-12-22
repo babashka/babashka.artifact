@@ -198,11 +198,9 @@
 (defn file
   "Returns the absolute path of a file in the unpacked artifact of sym as a string.
   path is relative to the artifact directory.
-  If path is absent, uses the :file of the manifest entry, or the only file in
-  the artifact.
+  If path is absent, uses the :file of the manifest entry.
   Downloads the artifact and accepts opts in the same way as directory.
-  Throws if path is not a file in the artifact, or if path and :file are absent
-  and the artifact does not contain exactly one file."
+  Throws if path is not a file in the artifact, or if path and :file are absent."
   ([sym] (file sym nil nil))
   ([sym path] (file sym path nil))
   ([sym path opts]
@@ -212,16 +210,12 @@
                        (let [files (relative-files dir)]
                          (throw (ex-info (str message ". Files: " (str/join ", " files))
                                          {:name sym :path path :files files}))))]
-     (if path
-       (let [f (fs/file dir path)]
-         (if (fs/regular-file? f)
-           (str f)
-           (throw-files (format "No file %s in the artifact of %s" path sym))))
-       (let [files (relative-files dir)]
-         (if (= 1 (count files))
-           (str (fs/file dir (first files)))
-           (throw-files (format "Expected one file in the artifact of %s, found %s"
-                                sym (count files)))))))))
+     (when-not path
+       (throw-files (str "No :file in the manifest entry of " sym)))
+     (let [f (fs/file dir path)]
+       (if (fs/regular-file? f)
+         (str f)
+         (throw-files (format "No file %s in the artifact of %s" path sym)))))))
 
 (defn executable
   "Returns the absolute path of an executable file in the unpacked artifact of sym as a string.

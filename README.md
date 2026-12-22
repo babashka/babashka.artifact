@@ -93,8 +93,7 @@ To get a file from an artifact, call `file`:
 (defcfn compute {:library lib} "top_compute" [:int] :int)
 ```
 
-If the manifest entry has a `:file`, or if the artifact contains exactly one file, you
-can leave out the file name:
+If the manifest entry has a `:file`, you can leave out the file name:
 
 ```clojure
 (artifact/file 'com.example/tool)
