@@ -121,13 +121,14 @@ pod and load the pod in the library's namespace:
             [babashka.pods :as pods]))
 
 (pods/load-pod (artifact/executable 'com.example/my-pod))
-
-(require '[pod.example.my-pod :as my-pod])
-
-(def run my-pod/run)
 ```
 
-Users add the library to `bb.edn` and require `com.example.my-pod`.
+To use the pod:
+
+```clojure
+(require 'com.example.my-pod)
+(require '[pod.example.my-pod :as my-pod])
+```
 
 For an example, see [clj-kondo-bb](https://github.com/clj-kondo/clj-kondo-bb/tree/babashka-artifact).
 
