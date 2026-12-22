@@ -162,6 +162,10 @@ that contains it. In practice this means: you already trust the library and the
 dependency mechanism. The check on the archive is even stronger than the check
 on the library itself.
 
+Package managers such as [Homebrew](https://brew.sh) and
+[Scoop](https://scoop.sh) work in the same way: the hash of a download is in a
+formula or manifest, which is maintained in a git repository.
+
 ## Distribute a babashka pod
 
 To distribute a [pod](https://github.com/babashka/pods) without the
