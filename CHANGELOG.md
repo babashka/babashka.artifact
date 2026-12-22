@@ -2,7 +2,7 @@
 
 [babashka.artifact](https://github.com/babashka/babashka.artifact): download platform-specific binaries from Clojure libraries
 
-## Unreleased
+## 0.1.1
 
 - Fix a delay of up to a minute at JVM exit after unpacking a tar.gz file
 

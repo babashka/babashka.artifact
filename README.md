@@ -22,7 +22,7 @@ for any purpose.
 Add the library to `bb.edn` or `deps.edn`:
 
 ```clojure
-{:deps {org.babashka/artifact {:mvn/version "0.1.0"}}}
+{:deps {org.babashka/artifact {:mvn/version "0.1.1"}}}
 ```
 
 ## Publish an artifact
