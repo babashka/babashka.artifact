@@ -1,6 +1,5 @@
 (ns babashka.artifact
   "Downloads artifacts declared by manifests on the classpath."
-  (:refer-clojure :exclude [resolve])
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -103,7 +102,9 @@
                             url (pr-str sha256))
                     {:name sym :url url :sha256 sha256}))))
 
-(defn- file-sha256 [file]
+(defn sha256
+  "Returns the SHA-256 of file as a lower-case hex string."
+  [file]
   (let [digest (MessageDigest/getInstance "SHA-256")
         buf (byte-array 65536)]
     (with-open [in (io/input-stream (fs/file file))]
@@ -140,7 +141,7 @@
       (when-not (zero? exit)
         (throw (ex-info (str "tar failed: " (str/trim err)) {:exit exit :err err}))))))
 
-(defn- install! [sym {:keys [url sha256]} dir]
+(defn- install! [sym {:keys [url] expected :sha256} dir]
   (fs/create-dirs (fs/parent dir))
   (let [tmp (fs/create-temp-dir {:dir (fs/parent dir) :prefix ".install"})]
     (try
@@ -150,10 +151,10 @@
           (println (format "Downloading %s from %s" sym url)))
         (with-open [in (.openStream (URL. url))]
           (io/copy in (fs/file archive)))
-        (let [actual (file-sha256 archive)]
-          (when-not (= (str/lower-case sha256) actual)
-            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url sha256 actual)
-                            {:name sym :url url :expected sha256 :actual actual}))))
+        (let [actual (sha256 archive)]
+          (when-not (= (str/lower-case expected) actual)
+            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url expected actual)
+                            {:name sym :url url :expected expected :actual actual}))))
         (case (archive-format archive)
           :zip (unzip archive out)
           :tar.gz (untar archive out)
@@ -166,24 +167,68 @@
       (finally
         (fs/delete-tree tmp)))))
 
-(defn resolve
-  "Returns a map of :dir and :artifact for the manifest of sym on the classpath.
-  :dir is the directory with the unpacked files.
-  :artifact is the first manifest entry that matches the platform.
+(defn directory
+  "Returns the absolute path of the directory with the unpacked artifact of sym as a string.
+  sym names a manifest on the classpath.
+  Uses the first manifest entry that matches the platform.
   Downloads and unpacks the artifact if it is not in the cache.
-  opts may hold :os, :arch and :libc to resolve for another platform.
+  opts may hold :os, :arch and :libc to select another platform.
   Throws if the classpath holds no manifest or different manifests for sym, if
   no entry matches the platform, if the download does not match :sha256, or if
   it is not a zip or tar.gz file."
-  ([sym] (resolve sym nil))
+  ([sym] (directory sym nil))
   ([sym opts]
    (let [artifact (select-artifact sym (read-manifest sym) (platform opts))
          _ (check-artifact sym artifact)
          dir (fs/path (cache-root) (str/lower-case (:sha256 artifact)))]
      (when-not (fs/directory? dir)
        (install! sym artifact dir))
-     {:dir (str dir)
-      :artifact artifact})))
+     (str dir))))
+
+(defn- relative-files [dir]
+  (->> (file-seq (fs/file dir))
+       (filter fs/regular-file?)
+       (map #(str/replace (str (fs/relativize dir %)) File/separator "/"))
+       sort
+       vec))
+
+(defn file
+  "Returns the absolute path of a file in the unpacked artifact of sym as a string.
+  path is relative to the artifact directory, or nil for the only file in the artifact.
+  Downloads the artifact and accepts opts in the same way as directory.
+  Throws if path is not a file in the artifact, or if path is nil and the
+  artifact does not contain exactly one file."
+  ([sym] (file sym nil nil))
+  ([sym path] (file sym path nil))
+  ([sym path opts]
+   (let [dir (directory sym opts)
+         throw-files (fn [message]
+                       (let [files (relative-files dir)]
+                         (throw (ex-info (str message ". Files: " (str/join ", " files))
+                                         {:name sym :path path :files files}))))]
+     (if path
+       (let [f (fs/file dir path)]
+         (if (fs/regular-file? f)
+           (str f)
+           (throw-files (format "No file %s in the artifact of %s" path sym))))
+       (let [files (relative-files dir)]
+         (if (= 1 (count files))
+           (str (fs/file dir (first files)))
+           (throw-files (format "Expected one file in the artifact of %s, found %s"
+                                sym (count files)))))))))
+
+(defn executable
+  "Returns the absolute path of an executable file in the unpacked artifact of sym as a string.
+  Makes the file executable if it is not.
+  Accepts path and opts, and throws, in the same way as file."
+  ([sym] (executable sym nil nil))
+  ([sym path] (executable sym path nil))
+  ([sym path opts]
+   (let [f (file sym path opts)
+         ^File io-file (fs/file f)]
+     (when-not (or (.canExecute io-file) (.setExecutable io-file true))
+       (throw (ex-info (str "Cannot make file executable: " f) {:name sym :file f})))
+     f)))
 
 (defn- path->symbol [path]
   (when-let [[_ group artifact] (re-matches #"META-INF/babashka/artifacts/([^/]+)/([^/]+)/manifest\.edn"
@@ -207,11 +252,11 @@
 
 (defn prepare
   "Downloads the artifact of every manifest on the classpath.
-  Returns a map of manifest symbol to the result of resolve.
+  Returns a map of manifest symbol to the path of the artifact directory.
   opts may hold :os, :arch and :libc to download for another platform."
   {:org.babashka/cli {:coerce {:os :keyword :arch :keyword :libc :keyword}}}
   ([] (prepare nil))
   ([opts]
    (into {}
-         (map (fn [sym] [sym (resolve sym opts)]))
+         (map (fn [sym] [sym (directory sym opts)]))
          (manifest-symbols (System/getProperty "java.class.path")))))

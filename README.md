@@ -2,8 +2,14 @@
 
 Download platform-specific binaries declared by a library, on babashka and the JVM.
 
-The library ships a manifest with a URL and a SHA-256 per platform. The binary
-is downloaded, verified and cached on first use.
+Instead of putting big binaries in your library, babashka.artifact lets you
+declare them in a manifest file on the classpath, shipped as a regular git or
+maven dep. This keeps your source artifacts clean and separated from binary
+artifacts. The binary for the user's platform is downloaded on first use,
+checked against its SHA-256 and cached.
+
+I made this library to support distributing binaries for babashka pods and
+babashka.ffi specifically, but it can be used for any purpose.
 
 ## Publish an artifact
 
@@ -13,36 +19,52 @@ To publish binaries with a library, add a manifest to its classpath:
 META-INF/babashka/artifacts/<group>/<name>/manifest.edn
 ```
 
-Use the name of the library, or another name in a group you own.
+For `<group>/<name>`, use the name of the library that uses the artifact, or
+another name in a group you own.
+
+> [!WARNING]
+> Different manifests for the same `<group>/<name>` on the classpath cause an
+> exception. This happens if a library is on the classpath under two names, such
+> as a Clojars dep and a git dep. To fix it, exclude one of them with `:exclusions`.
+
+The contents of an example manifest:
 
 ```clojure
 {:artifacts
  [{:os :macos
    :arch :aarch64
    :url "https://example.com/libtop-0.1.0-macos-aarch64.zip"
-   :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"}
+   :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"}
   {:os :linux
    :arch :aarch64
    :libc :glibc
    :url "https://example.com/libtop-0.1.0-linux-aarch64.zip"
-   :sha256 "f9b99fc609de04863ed49be5702dbdeee0d1ea2372890ca1391357a05d93bcb7"}]}
+   :sha256 "f6b81ebf72b2d4060654829acff90db80bf09c54c56f632c06466c1d36c34e20"}]}
 ```
 
 | Key | Value |
 |---|---|
 | `:url` | URL of a zip or tar.gz file, required |
 | `:sha256` | SHA-256 of that file in hex, required |
-| `:os` | `:macos`, `:linux` or `:windows` |
-| `:arch` | `:aarch64` or `:x86_64` |
-| `:libc` | `:glibc` or `:musl`, Linux only |
+| `:os` | `:macos`, `:linux` or `:windows`, optional |
+| `:arch` | `:aarch64` or `:x86_64`, optional |
+| `:libc` | `:glibc` or `:musl`, for Linux binaries that need a specific C library, optional |
 
 An entry without `:os`, `:arch` or `:libc` matches any value. The first matching
-entry is used. Add your own data under qualified keys.
+entry is used.
 
-To ship executable files or symlinks, use a tar.gz file. Unpacking it requires
-the `tar` command. Files from a zip are not executable.
+To keep symlinks and file permissions, use a tar.gz file. Unpacking it requires
+the `tar` command.
 
 To compute the hash:
+
+```clojure
+(require '[babashka.artifact :as artifact])
+
+(artifact/sha256 "libtop-0.1.0-macos-aarch64.zip")
+```
+
+Or from the shell:
 
 ```shell
 shasum -a 256 libtop-0.1.0-macos-aarch64.zip
@@ -50,20 +72,40 @@ shasum -a 256 libtop-0.1.0-macos-aarch64.zip
 
 ## Use an artifact
 
-To get the directory with the unpacked files, call `resolve`:
+To get a file from an artifact, call `file`:
 
 ```clojure
 (ns com.example.top
   (:require [babashka.artifact :as artifact]
-            [babashka.ffi :as ffi :refer [defcfn]]
-            [babashka.fs :as fs]))
+            [babashka.ffi :as ffi :refer [defcfn]]))
 
 (def ^:private lib
   (delay
-    (let [{:keys [dir]} (artifact/resolve 'com.example/libtop)]
-      (ffi/load-library (str (fs/path dir (System/mapLibraryName "top")))))))
+    (ffi/load-library
+     (artifact/file 'com.example/libtop (System/mapLibraryName "top")))))
 
 (defcfn compute {:library lib} "top_compute" [:int] :int)
+```
+
+If the artifact contains exactly one file, you can leave out the file name:
+
+```clojure
+(artifact/file 'com.example/tool)
+```
+
+To run a file from an artifact, call `executable`. It makes the file executable
+if needed:
+
+```clojure
+(require '[babashka.process :as process])
+
+(process/shell (artifact/executable 'com.example/tool) "--version")
+```
+
+To get the directory with all unpacked files, call `directory`:
+
+```clojure
+(artifact/directory 'com.example/libtop)
 ```
 
 ## Download ahead of time

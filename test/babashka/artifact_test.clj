@@ -20,7 +20,7 @@
 
 (defn entry [zip platform]
   (merge {:url (str (.toURL (.toURI (fs/file zip))))
-          :sha256 (#'artifact/file-sha256 zip)}
+          :sha256 (artifact/sha256 zip)}
          platform))
 
 (defn write-manifest [dir artifacts]
@@ -71,25 +71,64 @@
       (is (thrown-with-msg? ExceptionInfo #"No artifact of com.example/lib for .*Available: .*:mac\b"
                             (select [{:os :mac :url "a"}] linux))))))
 
-(deftest resolve-test
+(deftest directory-test
   (fs/with-temp-dir [tmp {}]
     (let [zip (write-zip (fs/path tmp "lib.zip") {"lib.txt" "hello" "sub/x.txt" "x"})
           art (entry zip linux)
           url (write-manifest (fs/path tmp "a") [art])
-          resolve-lib #(artifact/resolve 'com.example/lib linux)]
-      (testing "resolve unpacks the artifact and returns :dir and :artifact"
+          directory #(artifact/directory 'com.example/lib linux)]
+      (testing "directory returns the absolute path of the unpacked files"
         (with-manifests tmp [url]
           (fn []
-            (let [{:keys [dir artifact]} (resolve-lib)]
-              (is (= art artifact))
+            (let [dir (directory)]
+              (is (string? dir))
+              (is (fs/absolute? dir))
               (is (= (:sha256 art) (fs/file-name dir)))
               (is (= "hello" (slurp (fs/file dir "lib.txt"))))
               (is (= "x" (slurp (fs/file dir "sub" "x.txt"))))
               (is (= [(:sha256 art)] (cached tmp)))))))
-      (testing "a cached artifact resolves without a download"
+      (testing "directory returns a cached artifact without a download"
         (fs/delete zip)
         (with-manifests tmp [url]
-          (fn [] (is (= art (:artifact (resolve-lib))))))))))
+          (fn [] (is (fs/directory? (directory)))))))))
+
+(deftest file-test
+  (fs/with-temp-dir [tmp {}]
+    (let [file (fn [entries & args]
+                 (let [zip (write-zip (fs/path tmp "lib.zip") entries)]
+                   (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
+                     #(apply artifact/file 'com.example/lib args))))]
+      (testing "file without a path returns the only file"
+        (let [f (file {"tool" "hello"})]
+          (is (string? f))
+          (is (fs/absolute? f))
+          (is (= "hello" (slurp f))))
+        (is (= "nested" (slurp (file {"bin/tool" "nested"})))))
+      (testing "file with a path returns that file"
+        (is (= "b" (slurp (file {"a.txt" "a" "sub/b.txt" "b"} "sub/b.txt")))))
+      (testing "file without a path throws on two files"
+        (is (thrown-with-msg? ExceptionInfo #"Expected one file .* found 2\. Files: a.txt, sub/b.txt"
+                              (file {"a.txt" "a" "sub/b.txt" "b"}))))
+      (testing "file throws on an absent path and lists the files"
+        (is (thrown-with-msg? ExceptionInfo #"No file c.txt .*Files: a.txt, sub/b.txt"
+                              (file {"a.txt" "a" "sub/b.txt" "b"} "c.txt")))
+        (is (thrown-with-msg? ExceptionInfo #"No file sub "
+                              (file {"a.txt" "a" "sub/b.txt" "b"} "sub")))))))
+
+(deftest executable-test
+  (fs/with-temp-dir [tmp {}]
+    (let [zip (write-zip (fs/path tmp "lib.zip") {"tool" "#!/bin/sh\necho hello" "a.txt" "a"})]
+      (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
+        (fn []
+          (when-not (fs/windows?)
+            (testing "file returns a file from a zip as not executable"
+              (is (not (fs/executable? (artifact/file 'com.example/lib "tool")))))
+            (testing "executable makes only that file executable"
+              (is (= "hello\n" (:out (sh (artifact/executable 'com.example/lib "tool")))))
+              (is (not (fs/executable? (artifact/file 'com.example/lib "a.txt"))))))
+          (testing "executable throws on an absent path"
+            (is (thrown-with-msg? ExceptionInfo #"No file b.txt"
+                                  (artifact/executable 'com.example/lib "b.txt")))))))))
 
 (deftest manifest-lookup-test
   (fs/with-temp-dir [tmp {}]
@@ -97,38 +136,43 @@
           a (write-manifest (fs/path tmp "a") [(entry zip linux)])
           b (write-manifest (fs/path tmp "b") [(entry zip linux)])
           c (write-manifest (fs/path tmp "c") [(entry zip nil)])
-          resolve-lib #(artifact/resolve 'com.example/lib linux)]
-      (testing "identical manifests resolve"
-        (with-manifests tmp [a b] (fn [] (is (= linux (select-keys (:artifact (resolve-lib)) (keys linux)))))))
+          lib-directory #(artifact/directory 'com.example/lib linux)]
+      (testing "identical manifests do not throw"
+        (with-manifests tmp [a b] (fn [] (is (fs/directory? (lib-directory))))))
       (testing "different manifests throw"
         (with-manifests tmp [a c]
-          (fn [] (is (thrown-with-msg? ExceptionInfo #"Different manifests" (resolve-lib))))))
+          (fn [] (is (thrown-with-msg? ExceptionInfo #"Different manifests" (lib-directory))))))
       (testing "an absent manifest throws"
         (is (thrown-with-msg? ExceptionInfo #"No manifest on the classpath"
-                              (artifact/resolve 'com.example/absent))))
+                              (artifact/directory 'com.example/absent))))
       (testing "an unqualified symbol throws"
         (is (thrown-with-msg? ExceptionInfo #"Not a qualified symbol"
-                              (artifact/resolve 'lib)))))))
+                              (artifact/directory 'lib)))))))
 
 (deftest sha256-test
+  (testing "sha256 returns lower-case hex"
+    (fs/with-temp-dir [tmp {}]
+      (spit (fs/file tmp "hello.txt") "hello")
+      (is (= "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+             (artifact/sha256 (str (fs/path tmp "hello.txt")))))))
   (testing "a manifest on the classpath without :sha256 throws"
     (is (thrown-with-msg? ExceptionInfo #"Missing or invalid :sha256"
-                          (artifact/resolve 'com.example/unhashed))))
+                          (artifact/directory 'com.example/unhashed))))
   (fs/with-temp-dir [tmp {}]
     (let [zip (write-zip (fs/path tmp "lib.zip") {"lib.txt" "hello"})
-          resolve-with (fn [sha]
+          directory-with (fn [sha]
                          (with-manifests tmp [(write-manifest (fs/path tmp "a")
                                                               [(assoc (entry zip nil) :sha256 sha)])]
-                           #(artifact/resolve 'com.example/lib)))]
+                           #(artifact/directory 'com.example/lib)))]
       (testing "a wrong :sha256 throws and leaves the cache empty"
         (is (thrown-with-msg? ExceptionInfo #"Wrong SHA-256"
-                              (resolve-with (str/join (repeat 64 "0")))))
+                              (directory-with (str/join (repeat 64 "0")))))
         (is (empty? (cached tmp))))
       (testing "a :sha256 with a path throws"
         (is (thrown-with-msg? ExceptionInfo #"Missing or invalid :sha256"
-                              (resolve-with "../../x"))))
-      (testing "an upper-case :sha256 resolves"
-        (is (:dir (resolve-with (str/upper-case (#'artifact/file-sha256 zip)))))))))
+                              (directory-with "../../x"))))
+      (testing "an upper-case :sha256 matches"
+        (is (fs/directory? (directory-with (str/upper-case (artifact/sha256 zip)))))))))
 
 (deftest zip-entry-test
   (testing "a zip entry outside the target directory throws and leaves the cache empty"
@@ -137,7 +181,7 @@
         (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
           (fn []
             (is (thrown-with-msg? ExceptionInfo #"Zip entry outside"
-                                  (artifact/resolve 'com.example/lib)))
+                                  (artifact/directory 'com.example/lib)))
             (is (empty? (cached tmp)))))))))
 
 (defn write-tgz [file dir & paths]
@@ -172,46 +216,46 @@
 (deftest tar-gz-test
   (fs/with-temp-dir [tmp {}]
     (let [src (fs/create-dirs (fs/path tmp "src" "in"))
-          resolve-archive (fn [archive]
+          archive-directory (fn [archive]
                             (with-manifests tmp [(write-manifest (fs/path tmp "a")
                                                                  [(entry archive nil)])]
-                              #(artifact/resolve 'com.example/lib)))]
+                              #(artifact/directory 'com.example/lib)))]
       (spit (fs/file src "tool") "hello")
       (when-not (fs/windows?)
         (fs/set-posix-file-permissions (fs/path src "tool") "rwxr-xr-x")
         (fs/create-sym-link (fs/path src "link") "tool"))
       (testing "a tar.gz keeps executable files and symlinks"
-        (let [{:keys [dir]} (resolve-archive (write-tgz (fs/path tmp "lib.tar.gz") src "."))]
+        (let [dir (archive-directory (write-tgz (fs/path tmp "lib.tar.gz") src "."))]
           (is (= "hello" (slurp (fs/file dir "tool"))))
           (when-not (fs/windows?)
             (is (fs/executable? (fs/path dir "tool")))
             (is (fs/sym-link? (fs/path dir "link")))
             (is (= "hello" (slurp (fs/file dir "link")))))))
       (testing "the tar entry ../../evil.txt writes no file to the cache directory"
-        (let [ok (resolve-archive (write-single-entry-tgz (fs/path tmp "ok.tar.gz") "ok.txt" "ok"))]
-          (is (= "ok" (slurp (fs/file (:dir ok) "ok.txt")))))
-        (try (resolve-archive (write-single-entry-tgz (fs/path tmp "evil.tar.gz")
+        (let [ok (archive-directory (write-single-entry-tgz (fs/path tmp "ok.tar.gz") "ok.txt" "ok"))]
+          (is (= "ok" (slurp (fs/file ok "ok.txt")))))
+        (try (archive-directory (write-single-entry-tgz (fs/path tmp "evil.tar.gz")
                                                       "../../evil.txt" "evil"))
              (catch ExceptionInfo _))
         (is (empty? (remove #(re-matches #"[0-9a-f]{64}" %) (cached tmp))))))))
 
 (deftest archive-format-test
   (fs/with-temp-dir [tmp {}]
-    (let [resolve-archive (fn [archive]
+    (let [archive-directory (fn [archive]
                             (with-manifests tmp [(write-manifest (fs/path tmp "a")
                                                                  [(entry archive nil)])]
-                              #(artifact/resolve 'com.example/lib)))]
+                              #(artifact/directory 'com.example/lib)))]
       (testing "a text file throws and leaves the cache empty"
         (let [txt (fs/path tmp "lib.txt")]
           (spit (fs/file txt) "x")
           (is (thrown-with-msg? ExceptionInfo #"Not a zip or tar.gz file: .*lib.txt"
-                                (resolve-archive txt)))
+                                (archive-directory txt)))
           (is (empty? (cached tmp)))))
       (testing "a gzip file without a tar archive throws and leaves the cache empty"
         (let [gz (fs/path tmp "lib.gz")]
           (with-open [out (GZIPOutputStream. (io/output-stream (fs/file gz)))]
             (.write out (.getBytes "hello")))
-          (is (thrown-with-msg? ExceptionInfo #"tar failed" (resolve-archive gz)))
+          (is (thrown-with-msg? ExceptionInfo #"tar failed" (archive-directory gz)))
           (is (empty? (cached tmp))))))))
 
 (deftest manifest-symbols-test
