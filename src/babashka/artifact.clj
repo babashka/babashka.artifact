@@ -113,6 +113,10 @@
             (recur)))))
     (str/join (map #(format "%02x" %) (.digest digest)))))
 
+(defn- zip-file? [file]
+  (with-open [in (io/input-stream (fs/file file))]
+    (= [0x50 0x4b 0x03 0x04] (vec (repeatedly 4 #(.read in))))))
+
 (defn- unzip [zip dir]
   (let [^Path root (fs/normalize (fs/absolutize dir))]
     (fs/unzip zip root
@@ -136,6 +140,8 @@
           (when-not (= (str/lower-case sha256) actual)
             (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url sha256 actual)
                             {:name sym :url url :expected sha256 :actual actual}))))
+        (when-not (zip-file? zip)
+          (throw (ex-info (str "Not a zip file: " url) {:name sym :url url})))
         (unzip zip out)
         (try
           (fs/move out dir {:atomic-move true})
@@ -152,7 +158,8 @@
   Downloads and unpacks the artifact if it is not in the cache.
   opts may hold :os, :arch and :libc to resolve for another platform.
   Throws if the classpath holds no manifest or different manifests for sym, if
-  no entry matches the platform, or if the download does not match :sha256."
+  no entry matches the platform, if the download does not match :sha256, or if
+  it is not a zip file."
   ([sym] (resolve sym nil))
   ([sym opts]
    (let [artifact (select-artifact sym (read-manifest sym) (platform opts))

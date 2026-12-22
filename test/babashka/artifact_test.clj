@@ -5,7 +5,7 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]])
   (:import [clojure.lang ExceptionInfo]
-           [java.util.zip ZipEntry ZipOutputStream]))
+           [java.util.zip GZIPOutputStream ZipEntry ZipOutputStream]))
 
 (def linux {:os :linux :arch :x86_64 :libc :glibc})
 
@@ -136,6 +136,18 @@
         (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry zip nil)])]
           (fn []
             (is (thrown-with-msg? ExceptionInfo #"Zip entry outside"
+                                  (artifact/resolve 'com.example/lib)))
+            (is (empty? (cached tmp)))))))))
+
+(deftest non-zip-test
+  (testing "a download in tar.gz format throws and leaves the cache empty"
+    (fs/with-temp-dir [tmp {}]
+      (let [tgz (fs/path tmp "lib.tar.gz")]
+        (with-open [out (GZIPOutputStream. (io/output-stream (fs/file tgz)))]
+          (.write out (.getBytes "hello")))
+        (with-manifests tmp [(write-manifest (fs/path tmp "a") [(entry tgz nil)])]
+          (fn []
+            (is (thrown-with-msg? ExceptionInfo #"Not a zip file: .*lib.tar.gz"
                                   (artifact/resolve 'com.example/lib)))
             (is (empty? (cached tmp)))))))))
 
