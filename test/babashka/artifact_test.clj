@@ -145,9 +145,9 @@
           lib-directory #(artifact/directory 'com.example/lib linux)]
       (testing "identical manifests do not throw"
         (with-manifests tmp [a b] (fn [] (is (fs/directory? (lib-directory))))))
-      (testing "different manifests throw"
+      (testing "conflicting manifests throw"
         (with-manifests tmp [a c]
-          (fn [] (is (thrown-with-msg? ExceptionInfo #"Different manifests" (lib-directory))))))
+          (fn [] (is (thrown-with-msg? ExceptionInfo #"Conflicting manifests" (lib-directory))))))
       (testing "an absent manifest throws"
         (is (thrown-with-msg? ExceptionInfo #"No manifest on the classpath"
                               (artifact/directory 'com.example/absent))))

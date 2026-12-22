@@ -79,7 +79,7 @@
       0 (throw (ex-info (str "No manifest on the classpath at " (manifest-path sym))
                         {:name sym}))
       1 (first manifests)
-      (throw (ex-info (str "Different manifests on the classpath for " sym ": "
+      (throw (ex-info (str "Conflicting manifests on the classpath for " sym ": "
                            (str/join ", " urls))
                       {:name sym :manifests (vec urls)})))))
 
@@ -186,7 +186,7 @@
   Uses the first manifest entry that matches the platform.
   Downloads and unpacks the artifact if it is not in the cache.
   opts may hold :os, :arch and :libc to select another platform.
-  Throws if the classpath holds no manifest or different manifests for sym, if
+  Throws if the classpath holds no manifest or conflicting manifests for sym, if
   no entry matches the platform, if the download does not match :sha256, or if
   it is not a zip or tar.gz file."
   ([sym] (directory sym nil))
