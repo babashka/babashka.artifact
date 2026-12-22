@@ -6,7 +6,7 @@ Download platform-specific binaries declared by a library, on
 [babashka](https://github.com/babashka/babashka) and the JVM.
 
 Instead of putting big binaries in your library, babashka.artifact lets you
-declare them in a manifest file on the classpath, shipped as a regular git or
+declare them in a manifest file on the classpath, distributed as a regular git or
 maven dep. This keeps your source artifacts clean and separated from binary
 artifacts. The binary for the user's platform is downloaded on first use,
 checked against its SHA-256 and cached.
@@ -113,9 +113,9 @@ To get the directory with all unpacked files, call `directory`:
 (artifact/directory 'com.example/libtop)
 ```
 
-## Ship a babashka pod
+## Distribute a babashka pod
 
-To ship a [pod](https://github.com/babashka/pods) without the
+To distribute a [pod](https://github.com/babashka/pods) without the
 [pod registry](https://github.com/babashka/pod-registry), publish a library with
 a manifest for the pod and load the pod in the library's namespace:
 
