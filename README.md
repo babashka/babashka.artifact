@@ -113,10 +113,15 @@ shasum -a 256 raylib-6.0_macos.tar.gz
 
 ## Host the binaries
 
-If the upstream project publishes binaries, use their URLs in the manifest.
+This section is a recommendation. A manifest can refer to a zip or tar.gz file at
+any URL.
 
-To host binaries yourself, use GitHub releases in the repository of the library,
-with separate tags for the library and the binaries:
+If the upstream project publishes binaries, you can use their URLs in the
+manifest.
+
+To host binaries yourself, you can use GitHub releases, or releases on another
+git host. We recommend one repository for the library and the binaries, with
+separate tags:
 
 | Tag | Contents |
 |---|---|
@@ -149,7 +154,9 @@ the library refer to them. To rebuild the same upstream version, increase the
 build number: `native-0.9.27-2`.
 
 Always include the `v` and the build number. Without them, tools that upgrade
-git deps can mistake a native tag for a newer version of the library.
+git deps can mistake a native tag for a newer version of the library. This scheme
+was tested with [antq](https://github.com/clj-commons/antq) and
+[neil](https://github.com/babashka/neil), which upgrade to the latest `v` tag.
 
 For a complete example, see
 [babashka.tinycc](https://github.com/babashka/babashka.tinycc). The tasks are in
