@@ -265,8 +265,8 @@ directory, set `BABASHKA_ARTIFACTS_DIR`.
 ## Test
 
 ```shell
-bb test
-clojure -M:test
+bb test:bb
+bb test:jvm
 ```
 
 ## License
