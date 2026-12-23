@@ -113,56 +113,61 @@ shasum -a 256 raylib-6.0_macos.tar.gz
 
 ## Publishing binaries
 
-This section is a recommendation. A manifest can refer to a zip or tar.gz file at
-any URL.
+A manifest can refer to a zip or tar.gz file at any URL. If the upstream project
+already publishes binaries for each platform, the easiest way is to use those
+URLs.
 
-If the upstream project publishes binaries, you can use their URLs in the
-manifest.
+If you have to build the binaries yourself, we recommend uploading them as
+release assets, separate from the source code. The git repository then only
+contains the manifest. A popular option is
+[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
-To publish binaries yourself, you can use GitHub releases, or releases on another
-git host. We recommend one repository for the library and the binaries, with
+To publish the library and its binaries from the same project, we recommend using
 separate tags:
 
-| Tag | Contents |
+| Tag | Release |
 |---|---|
 | `v0.1.1` | version 0.1.1 of the library |
 | `native-0.9.27-1` | binaries of upstream version 0.9.27, build number 1 |
 
-To release new binaries:
+These steps illustrate how to do this with GitHub Releases:
 
 1. Push a tag for the binaries, such as `native-0.9.27-1`.
-2. In CI, build and test an archive for each platform. Generate a manifest with
-   the URLs and hashes of the archives, and upload everything to a release:
+2. In CI, build and test an archive for each platform.
+3. Generate a manifest with the URLs and hashes of the archives.
+4. Upload the archives and the manifest to a release:
 
    ```shell
    gh release create native-0.9.27-1 --latest=false *.zip manifest.edn
    ```
 
-3. Download the manifest and commit it:
+5. Download the manifest into the library and commit it:
 
    ```shell
    gh release download native-0.9.27-1 -p manifest.edn --clobber \
      -D resources/META-INF/babashka/artifacts/com.example/my-lib
    ```
 
-4. Test the library with the new binaries and tag it, such as `v0.1.1`.
+6. Test the library with the new binaries and tag it, such as `v0.1.1`.
 
-A library release without new binaries only needs the last step.
+If the binaries did not change, only do the last step.
 
-Do not replace or delete the files of a native release, since older versions of
-the library refer to them. To rebuild the same upstream version, increase the
+Older versions of the library keep using the release assets in their manifest, so
+do not replace or delete them. To rebuild the same upstream version, increase the
 build number: `native-0.9.27-2`.
 
-Always include the `v` and the build number. Without them, tools that upgrade
-git deps can mistake a native tag for a newer version of the library. This scheme
-was tested with [antq](https://github.com/clj-commons/antq) and
-[neil](https://github.com/babashka/neil), which upgrade to the latest `v` tag.
+These tag names work well with tools that upgrade git deps, such as
+[antq](https://github.com/clj-commons/antq) and
+[neil](https://github.com/babashka/neil): they pick the latest `v` tag. Without
+the `v` or the build number, they can mistake a native tag for a newer version of
+the library.
 
-For a complete example, see
-[babashka.tinycc](https://github.com/babashka/babashka.tinycc). The tasks are in
+The binaries of [babashka.tinycc](https://github.com/babashka/babashka.tinycc) are
+published this way. See its
+[CI workflow](https://github.com/babashka/babashka.tinycc/blob/main/.github/workflows/native.yml)
+for the release and
 [bb/native.clj](https://github.com/babashka/babashka.tinycc/blob/main/bb/native.clj)
-and the CI workflow is in
-[native.yml](https://github.com/babashka/babashka.tinycc/blob/main/.github/workflows/native.yml).
+for building the archives and generating the manifest.
 
 ## Using an artifact
 
