@@ -111,7 +111,7 @@ Or from the shell:
 shasum -a 256 raylib-6.0_macos.tar.gz
 ```
 
-## Host the binaries
+## Publish binaries
 
 This section is a recommendation. A manifest can refer to a zip or tar.gz file at
 any URL.
@@ -119,7 +119,7 @@ any URL.
 If the upstream project publishes binaries, you can use their URLs in the
 manifest.
 
-To host binaries yourself, you can use GitHub releases, or releases on another
+To publish binaries yourself, you can use GitHub releases, or releases on another
 git host. We recommend one repository for the library and the binaries, with
 separate tags:
 
