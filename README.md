@@ -113,16 +113,16 @@ shasum -a 256 raylib-6.0_macos.tar.gz
 
 ## Publishing binaries
 
-A manifest can refer to a zip or tar.gz file at any URL. If the upstream project
-already publishes binaries for each platform, the easiest way is to use those
-URLs.
+A manifest can refer to a zip or tar.gz file at any public URL. If the upstream
+project already publishes binaries for each platform, the easiest way is to use
+those URLs.
 
-If you have to build the binaries yourself, we recommend uploading them as
+If you have to build the binaries yourself, I recommend uploading them as
 release assets, separate from the source code. The git repository then only
 contains the manifest. A popular option is
 [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 
-To publish the library and its binaries from the same project, we recommend using
+To publish the library and its binaries from the same project, I recommend using
 separate tags:
 
 | Tag | Release |
