@@ -44,8 +44,8 @@ jobs:
 
       - name: Run tests (bb)
         if: matrix.host == 'bb'
-        run: bb test
+        run: bb test:bb
 
       - name: Run tests (JVM)
         if: matrix.host == 'jvm'
-        run: bb clojure -M:test
+        run: bb test:jvm
