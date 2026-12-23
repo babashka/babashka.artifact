@@ -135,7 +135,8 @@ These steps illustrate how to do this with GitHub Releases:
 1. Push a tag for the binaries, such as `native-0.9.27-1`.
 2. In CI, build and test an archive for each platform.
 3. Generate a manifest with the URLs and hashes of the archives.
-4. Upload the archives and the manifest to a release:
+4. Upload the archives and the manifest to a release. Use `--latest=false`, so
+   GitHub does not show the binaries as the latest version of the library:
 
    ```shell
    gh release create native-0.9.27-1 --latest=false *.zip manifest.edn
