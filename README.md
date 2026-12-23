@@ -25,7 +25,7 @@ Add the library to `bb.edn` or `deps.edn`:
 {:deps {org.babashka/artifact {:mvn/version "0.1.1"}}}
 ```
 
-## Publish an artifact
+## Declaring an artifact
 
 To publish binaries with a library, add a manifest to its classpath:
 
@@ -111,7 +111,7 @@ Or from the shell:
 shasum -a 256 raylib-6.0_macos.tar.gz
 ```
 
-## Publish binaries
+## Publishing binaries
 
 This section is a recommendation. A manifest can refer to a zip or tar.gz file at
 any URL.
@@ -164,7 +164,7 @@ For a complete example, see
 and the CI workflow is in
 [native.yml](https://github.com/babashka/babashka.tinycc/blob/main/.github/workflows/native.yml).
 
-## Use an artifact
+## Using an artifact
 
 To get the `:file` of an artifact, call `file`:
 
@@ -219,7 +219,7 @@ Package managers such as [Homebrew](https://brew.sh) and
 [Scoop](https://scoop.sh) work in the same way: the hash of a download is in a
 formula or manifest, which is maintained in a git repository.
 
-## Distribute a babashka pod
+## Distributing a babashka pod
 
 To distribute a [pod](https://github.com/babashka/pods) without the
 [pod registry](https://github.com/babashka/pod-registry), publish a library with
@@ -234,7 +234,7 @@ a manifest for the pod. Set `:file` to the pod executable, such as `my-pod` or
 (pods/load-pod (artifact/executable 'com.example/my-pod))
 ```
 
-## Download ahead of time
+## Downloading ahead of time
 
 To download the artifacts of all libraries on the classpath:
 
