@@ -25,7 +25,7 @@ Add the library to `bb.edn` or `deps.edn`:
 {:deps {org.babashka/artifact {:mvn/version "0.1.1"}}}
 ```
 
-## Publish an artifact
+## Declaring an artifact
 
 To publish binaries with a library, add a manifest to its classpath:
 
@@ -111,7 +111,66 @@ Or from the shell:
 shasum -a 256 raylib-6.0_macos.tar.gz
 ```
 
-## Use an artifact
+## Publishing binaries
+
+A manifest can refer to a zip or tar.gz file at any public URL. If the upstream
+project already publishes binaries for each platform, the easiest way is to use
+those URLs.
+
+If you have to build the binaries yourself, I recommend uploading them as
+release assets, separate from the source code. The git repository then only
+contains the manifest. A popular option is
+[GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
+
+To publish the library and its binaries from the same project, I recommend using
+separate tags:
+
+| Tag | Release |
+|---|---|
+| `v0.1.1` | version 0.1.1 of the library |
+| `native-0.9.27-1` | binaries of upstream version 0.9.27, build number 1 |
+
+These steps illustrate how to do this with GitHub Releases:
+
+1. Push a tag for the binaries, such as `native-0.9.27-1`.
+2. In CI, build and test an archive for each platform.
+3. Generate a manifest with the URLs and hashes of the archives.
+4. Upload the archives and the manifest to a release. Use `--latest=false`, so
+   GitHub does not show the binaries as the latest version of the library:
+
+   ```shell
+   gh release create native-0.9.27-1 --latest=false *.zip manifest.edn
+   ```
+
+5. Download the manifest into the library and commit it:
+
+   ```shell
+   gh release download native-0.9.27-1 -p manifest.edn --clobber \
+     -D resources/META-INF/babashka/artifacts/com.example/my-lib
+   ```
+
+6. Test the library with the new binaries and tag it, such as `v0.1.1`.
+
+If the binaries did not change, only do the last step.
+
+Older versions of the library keep using the release assets in their manifest, so
+do not replace or delete them. To rebuild the same upstream version, increase the
+build number: `native-0.9.27-2`.
+
+These tag names work well with tools that upgrade git deps, such as
+[antq](https://github.com/clj-commons/antq) and
+[neil](https://github.com/babashka/neil): they pick the latest `v` tag. Without
+the `v` or the build number, they can mistake a native tag for a newer version of
+the library.
+
+The binaries of [babashka.tinycc](https://github.com/babashka/babashka.tinycc) are
+published this way. See its
+[CI workflow](https://github.com/babashka/babashka.tinycc/blob/main/.github/workflows/native.yml)
+for the release and
+[bb/native.clj](https://github.com/babashka/babashka.tinycc/blob/main/bb/native.clj)
+for building the archives and generating the manifest.
+
+## Using an artifact
 
 To get the `:file` of an artifact, call `file`:
 
@@ -166,7 +225,7 @@ Package managers such as [Homebrew](https://brew.sh) and
 [Scoop](https://scoop.sh) work in the same way: the hash of a download is in a
 formula or manifest, which is maintained in a git repository.
 
-## Distribute a babashka pod
+## Distributing a babashka pod
 
 To distribute a [pod](https://github.com/babashka/pods) without the
 [pod registry](https://github.com/babashka/pod-registry), publish a library with
@@ -181,7 +240,7 @@ a manifest for the pod. Set `:file` to the pod executable, such as `my-pod` or
 (pods/load-pod (artifact/executable 'com.example/my-pod))
 ```
 
-## Download ahead of time
+## Downloading ahead of time
 
 To download the artifacts of all libraries on the classpath:
 
