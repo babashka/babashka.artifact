@@ -111,6 +111,52 @@ Or from the shell:
 shasum -a 256 raylib-6.0_macos.tar.gz
 ```
 
+## Host the binaries
+
+If the upstream project publishes binaries, use their URLs in the manifest.
+
+To host binaries yourself, use GitHub releases in the repository of the library,
+with separate tags for the library and the binaries:
+
+| Tag | Contents |
+|---|---|
+| `v0.1.1` | version 0.1.1 of the library |
+| `native-0.9.27-1` | binaries of upstream version 0.9.27, build number 1 |
+
+To release new binaries:
+
+1. Push a tag for the binaries, such as `native-0.9.27-1`.
+2. In CI, build and test an archive for each platform. Generate a manifest with
+   the URLs and hashes of the archives, and upload everything to a release:
+
+   ```shell
+   gh release create native-0.9.27-1 --latest=false *.zip manifest.edn
+   ```
+
+3. Download the manifest and commit it:
+
+   ```shell
+   gh release download native-0.9.27-1 -p manifest.edn --clobber \
+     -D resources/META-INF/babashka/artifacts/com.example/my-lib
+   ```
+
+4. Test the library with the new binaries and tag it, such as `v0.1.1`.
+
+A library release without new binaries only needs the last step.
+
+Do not replace or delete the files of a native release, since older versions of
+the library refer to them. To rebuild the same upstream version, increase the
+build number: `native-0.9.27-2`.
+
+Always include the `v` and the build number. Without them, tools that upgrade
+git deps can mistake a native tag for a newer version of the library.
+
+For a complete example, see
+[babashka.tinycc](https://github.com/babashka/babashka.tinycc). The tasks are in
+[bb/native.clj](https://github.com/babashka/babashka.tinycc/blob/main/bb/native.clj)
+and the CI workflow is in
+[native.yml](https://github.com/babashka/babashka.tinycc/blob/main/.github/workflows/native.yml).
+
 ## Use an artifact
 
 To get the `:file` of an artifact, call `file`:
