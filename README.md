@@ -113,8 +113,15 @@ shasum -a 256 raylib-6.0_macos.tar.gz
 
 ## Bundling binaries
 
-To distribute binaries inside a library or uberjar, put the archives on the
-classpath and use a `classpath:` URL:
+To distribute binaries inside a library or uberjar, put them in a zip or tar.gz
+file for each platform and add those files to the classpath:
+
+```text
+resources/META-INF/com.example/my-lib/linux-x86_64.zip
+resources/META-INF/com.example/my-lib/macos-aarch64.zip
+```
+
+Refer to each file with a `classpath:` URL:
 
 ```clojure
 {:artifacts
@@ -124,6 +131,9 @@ classpath and use a `classpath:` URL:
    :sha256 "..."
    :file "libfoo.so"}]}
 ```
+
+The `:sha256` is the hash of the zip or tar.gz file, not of the jar that contains
+it.
 
 The archive is checked, unpacked and cached in the same way as a download. We
 recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
