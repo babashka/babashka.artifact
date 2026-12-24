@@ -94,13 +94,18 @@
                                 sym (pr-str platform) (str/join ", " (map pr-str available)))
                         {:name sym :platform platform :available available})))))
 
-(defn- check-artifact [sym {:keys [url sha256]}]
-  (when-not (string? url)
-    (throw (ex-info (str "Missing :url in the manifest of " sym) {:name sym})))
+(defn- check-artifact [sym {:keys [url resource sha256]}]
+  (when (and url resource)
+    (throw (ex-info (str "Both :url and :resource in a manifest entry of " sym)
+                    {:name sym :url url :resource resource})))
+  (when-not (string? (or url resource))
+    (throw (ex-info (str "Missing :url or :resource in the manifest of " sym) {:name sym})))
   (when-not (and (string? sha256) (re-matches #"[0-9a-fA-F]{64}" sha256))
     (throw (ex-info (format "Missing or invalid :sha256 for %s: expected 64 hex digits, got %s"
-                            url (pr-str sha256))
-                    {:name sym :url url :sha256 sha256}))))
+                            (or url resource) (pr-str sha256))
+                    (cond-> {:name sym :sha256 sha256}
+                      url (assoc :url url)
+                      resource (assoc :resource resource))))))
 
 (defn sha256
   "Returns the SHA-256 of file as a lower-case hex string."
@@ -146,24 +151,36 @@
       (when-not (zero? exit)
         (throw (ex-info (str "tar failed: " (str/trim out)) {:exit exit :out out}))))))
 
-(defn- install! [sym {:keys [url] expected :sha256} dir]
+(defn- resource-url ^URL [sym resource]
+  (or (.getResource (clojure.lang.RT/baseLoader) resource)
+      (throw (ex-info (format "No resource %s on the classpath for %s" resource sym)
+                      {:name sym :resource resource}))))
+
+(defn- artifact-url ^URL [sym {:keys [url resource]}]
+  (if resource
+    (resource-url sym resource)
+    (URL. url)))
+
+(defn- install! [sym {:keys [resource] expected :sha256 :as artifact} dir]
   (fs/create-dirs (fs/parent dir))
   (let [tmp (fs/create-temp-dir {:dir (fs/parent dir) :prefix ".install"})]
     (try
-      (let [archive (fs/path tmp "artifact")
+      (let [url (artifact-url sym artifact)
+            archive (fs/path tmp "artifact")
             out (fs/path tmp "out")]
-        (binding [*out* *err*]
-          (println (format "Downloading %s from %s" sym url)))
-        (with-open [in (.openStream (URL. url))]
+        (when-not resource
+          (binding [*out* *err*]
+            (println (format "Downloading %s from %s" sym url))))
+        (with-open [in (.openStream url)]
           (io/copy in (fs/file archive)))
         (let [actual (sha256 archive)]
           (when-not (= (str/lower-case expected) actual)
             (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url expected actual)
-                            {:name sym :url url :expected expected :actual actual}))))
+                            {:name sym :url (str url) :expected expected :actual actual}))))
         (case (archive-format archive)
           :zip (unzip archive out)
           :tar.gz (untar archive out)
-          (throw (ex-info (str "Not a zip or tar.gz file: " url) {:name sym :url url})))
+          (throw (ex-info (str "Not a zip or tar.gz file: " url) {:name sym :url (str url)})))
         (try
           (fs/move out dir {:atomic-move true})
           (catch IOException e
@@ -185,10 +202,11 @@
   sym names a manifest on the classpath.
   Uses the first manifest entry that matches the platform.
   Downloads and unpacks the artifact if it is not in the cache.
+  Reads the artifact from the classpath if the entry has a :resource.
   opts may hold :os, :arch and :libc to select another platform.
   Throws if the classpath holds no manifest or conflicting manifests for sym, if
-  no entry matches the platform, if the download does not match :sha256, or if
-  it is not a zip or tar.gz file."
+  no entry matches the platform, if the :resource is not on the classpath, if
+  the archive does not match :sha256, or if it is not a zip or tar.gz file."
   ([sym] (directory sym nil))
   ([sym opts]
    (:dir (fetch sym opts))))
