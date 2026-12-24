@@ -129,8 +129,8 @@ The archive is checked, unpacked and cached in the same way as a download. We
 recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
 with other libraries in an uberjar.
 
-Every user of the library downloads the bundled archives of all platforms. For
-big binaries, we recommend an `https:` URL.
+If a library bundles the archives of all platforms, every user downloads all of
+them. For big binaries, we recommend an `https:` URL.
 
 ## Publishing binaries
 
