@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- Add `:resource` to manifest entries, to read an archive from the classpath instead of a URL
+- Read an archive from the classpath if `:url` starts with `classpath:`
 
 ## 0.1.1
 

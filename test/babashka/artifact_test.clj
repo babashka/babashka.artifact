@@ -180,36 +180,29 @@
       (testing "an upper-case :sha256 matches"
         (is (fs/directory? (directory-with (str/upper-case (artifact/sha256 zip)))))))))
 
-(deftest resource-test
+(deftest classpath-url-test
   (fs/with-temp-dir [tmp {}]
-    (let [resource "META-INF/com.example/bundled/lib.zip"
-          sha (artifact/sha256 (io/file (io/resource resource)))
-          directory-with (fn [artifact]
-                           (with-manifests tmp [(write-manifest (fs/path tmp "a") [artifact])]
+    (let [path "META-INF/com.example/bundled/lib.zip"
+          url (str "classpath:" path)
+          sha (artifact/sha256 (io/file (io/resource path)))
+          directory-with (fn [url sha]
+                           (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                                [{:url url :sha256 sha}])]
                              #(artifact/directory 'com.example/lib)))]
-      (testing "a wrong :sha256 of a :resource throws and leaves the cache empty"
-        (is (thrown-with-msg? ExceptionInfo #"Wrong SHA-256 for .*lib.zip"
-                              (directory-with {:resource resource
-                                               :sha256 (str/join (repeat 64 "0"))})))
+      (testing "a wrong :sha256 of a classpath: URL throws and leaves the cache empty"
+        (is (thrown-with-msg? ExceptionInfo #"Wrong SHA-256 for classpath:META-INF/.*lib.zip"
+                              (directory-with url (str/join (repeat 64 "0")))))
         (is (empty? (cached tmp))))
-      (testing "an absent :resource throws and leaves the cache empty"
-        (is (thrown-with-msg? ExceptionInfo #"No resource absent.zip on the classpath for com.example/lib"
-                              (directory-with {:resource "absent.zip" :sha256 sha})))
+      (testing "an absent classpath: URL throws and leaves the cache empty"
+        (is (thrown-with-msg? ExceptionInfo #"No file absent.zip on the classpath for com.example/lib"
+                              (directory-with "classpath:absent.zip" sha)))
         (is (empty? (cached tmp))))
-      (testing "an entry with :url and :resource throws"
-        (is (thrown-with-msg? ExceptionInfo #"Both :url and :resource"
-                              (directory-with {:url "https://example.com/lib.zip"
-                                               :resource resource
-                                               :sha256 sha}))))
-      (testing "an entry without :url and :resource throws"
-        (is (thrown-with-msg? ExceptionInfo #"Missing :url or :resource"
-                              (directory-with {:sha256 sha}))))
-      (testing "directory unpacks a :resource to the cache"
-        (let [dir (directory-with {:resource resource :sha256 sha})]
+      (testing "directory unpacks a classpath: URL to the cache"
+        (let [dir (directory-with url sha)]
           (is (= sha (fs/file-name dir)))
           (is (= "hello" (slurp (fs/file dir "lib.txt"))))))
-      (testing "directory returns a cached artifact for an absent :resource"
-        (is (fs/directory? (directory-with {:resource "absent.zip" :sha256 sha})))))))
+      (testing "directory returns a cached artifact for an absent classpath: URL"
+        (is (fs/directory? (directory-with "classpath:absent.zip" sha)))))))
 
 (deftest zip-entry-test
   (testing "a zip entry outside the target directory throws and leaves the cache empty"

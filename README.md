@@ -63,8 +63,7 @@ An example manifest for [raylib](https://github.com/raysan5/raylib):
 
 | Key | Value |
 |---|---|
-| `:url` | URL of a zip or tar.gz file, required without `:resource` |
-| `:resource` | classpath path of a zip or tar.gz file, required without `:url` |
+| `:url` | URL of a zip or tar.gz file, or `classpath:` and its path on the classpath, required |
 | `:sha256` | SHA-256 of that file in hex, required |
 | `:os` | `:macos`, `:linux` or `:windows`, optional |
 | `:arch` | `:aarch64` or `:x86_64`, optional |
@@ -115,13 +114,13 @@ shasum -a 256 raylib-6.0_macos.tar.gz
 ## Bundling binaries
 
 To distribute binaries inside a library or uberjar, put the archives on the
-classpath and use `:resource` instead of `:url`:
+classpath and use a `classpath:` URL:
 
 ```clojure
 {:artifacts
  [{:os :linux
    :arch :x86_64
-   :resource "META-INF/com.example/my-lib/linux-x86_64.zip"
+   :url "classpath:META-INF/com.example/my-lib/linux-x86_64.zip"
    :sha256 "..."
    :file "libfoo.so"}]}
 ```
@@ -131,7 +130,7 @@ recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
 with other libraries in an uberjar.
 
 Every user of the library downloads the bundled archives of all platforms. For
-big binaries, we recommend `:url`.
+big binaries, we recommend an `https:` URL.
 
 ## Publishing binaries
 
