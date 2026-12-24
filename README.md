@@ -248,8 +248,14 @@ same directory of the archive and load the dependencies first. In this example,
 `foo` depends on `bar`:
 
 ```clojure
-(ffi/load-library (artifact/file 'com.example/foo "libbar.dylib"))
-(ffi/load-library (artifact/file 'com.example/foo "libfoo.dylib"))
+(defn- load-lib [lib-name]
+  (ffi/load-library
+   (artifact/file 'com.example/foo (System/mapLibraryName lib-name))))
+
+(def ^:private lib
+  (delay
+    (load-lib "bar")
+    (load-lib "foo")))
 ```
 
 On Linux, this works with glibc if `bar` has a `SONAME`. To support musl as well,
