@@ -135,8 +135,11 @@ Refer to each file with a `classpath:` URL:
 The `:sha256` is the hash of the zip or tar.gz file, not of the jar that contains
 it.
 
-The archive is checked, unpacked and cached in the same way as a download. We
-recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
+The archive is checked, unpacked and cached in the same way as a download. All
+files in an archive share one hash and one cache directory, so the archive is
+unpacked only once if you use several files from it.
+
+We recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
 with other libraries in an uberjar.
 
 If a library bundles the archives of all platforms, every user downloads all of
