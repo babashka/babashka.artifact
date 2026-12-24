@@ -241,6 +241,36 @@ To get the directory with all unpacked files, call `directory`:
 (artifact/directory 'com.example/raylib)
 ```
 
+## Libraries with dependencies
+
+To distribute a shared library that depends on other libraries, put them in the
+same directory of the archive and load the dependencies first. In this example,
+`foo` depends on `bar`:
+
+```clojure
+(ns com.example.my-lib
+  (:require [babashka.artifact :as artifact]
+            [babashka.ffi :as ffi :refer [defcfn]]))
+
+(defn- load-lib [lib-name]
+  (ffi/load-library
+   (artifact/file 'com.example/my-lib (System/mapLibraryName lib-name))))
+
+(def ^:private lib
+  (delay
+    (load-lib "bar")
+    (load-lib "foo")))
+
+(defcfn do-something {:library lib} "do_something" ...)
+```
+
+On Linux, also add `$ORIGIN` to the search path of `foo` when you build it, so it
+finds `bar` in the same directory:
+
+```shell
+cc -shared -fPIC foo.c -o libfoo.so -L. -lbar -Wl,-rpath,'$ORIGIN'
+```
+
 ## Security
 
 The manifest identifies each archive by its SHA-256, like a git SHA identifies a
