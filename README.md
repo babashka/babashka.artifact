@@ -248,6 +248,10 @@ same directory of the archive and load the dependencies first. In this example,
 `foo` depends on `bar`:
 
 ```clojure
+(ns com.example.foo
+  (:require [babashka.artifact :as artifact]
+            [babashka.ffi :as ffi :refer [defcfn]]))
+
 (defn- load-lib [lib-name]
   (ffi/load-library
    (artifact/file 'com.example/foo (System/mapLibraryName lib-name))))
@@ -256,6 +260,8 @@ same directory of the archive and load the dependencies first. In this example,
   (delay
     (load-lib "bar")
     (load-lib "foo")))
+
+(defcfn foo {:library lib} "foo" ...)
 ```
 
 On Linux, this works with glibc if `bar` has a `SONAME`. To support musl as well,
