@@ -5,6 +5,7 @@
 ## Unreleased
 
 - Read an archive from the classpath if `:url` starts with `classpath:`
+- Start the `Downloading` message with `[babashka.artifact]`
 
 ## 0.1.1
 

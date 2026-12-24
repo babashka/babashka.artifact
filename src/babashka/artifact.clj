@@ -164,20 +164,25 @@
   (let [tmp (fs/create-temp-dir {:dir (fs/parent dir) :prefix ".install"})]
     (try
       (let [archive (fs/path tmp "artifact")
-            out (fs/path tmp "out")]
-        (when-not (classpath-url? url)
+            out (fs/path tmp "out")
+            resolved (resolve-url sym url)
+            classpath? (classpath-url? url)
+            source (if classpath? (format "%s (%s)" url resolved) url)
+            data (cond-> {:name sym :url url}
+                   classpath? (assoc :resolved-url (str resolved)))]
+        (when-not classpath?
           (binding [*out* *err*]
-            (println (format "Downloading %s from %s" sym url))))
-        (with-open [in (.openStream (resolve-url sym url))]
+            (println (format "[babashka.artifact] Downloading %s from %s" sym url))))
+        (with-open [in (.openStream resolved)]
           (io/copy in (fs/file archive)))
         (let [actual (sha256 archive)]
           (when-not (= (str/lower-case expected) actual)
-            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url expected actual)
-                            {:name sym :url url :expected expected :actual actual}))))
+            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" source expected actual)
+                            (assoc data :expected expected :actual actual)))))
         (case (archive-format archive)
           :zip (unzip archive out)
           :tar.gz (untar archive out)
-          (throw (ex-info (str "Not a zip or tar.gz file: " url) {:name sym :url url})))
+          (throw (ex-info (str "Not a zip or tar.gz file: " source) data)))
         (try
           (fs/move out dir {:atomic-move true})
           (catch IOException e
