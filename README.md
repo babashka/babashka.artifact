@@ -264,8 +264,8 @@ same directory of the archive and load the dependencies first. In this example,
 (defcfn do-something {:library lib} "do_something" ...)
 ```
 
-On Linux, this works with glibc if `bar` has a `SONAME`. To support musl as well,
-add `$ORIGIN` to the search path of `foo` when you build it:
+On Linux, also add `$ORIGIN` to the search path of `foo` when you build it, so it
+finds `bar` in the same directory:
 
 ```shell
 cc -shared -fPIC foo.c -o libfoo.so -L. -lbar -Wl,-rpath,'$ORIGIN'
