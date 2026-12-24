@@ -244,28 +244,19 @@ To get the directory with all unpacked files, call `directory`:
 ## Libraries with dependencies
 
 To distribute a shared library that depends on other libraries, put them in the
-same directory of the archive. In these examples, `foo` depends on `bar`.
-
-On Linux, add `$ORIGIN` to the search path of `foo`:
-
-```shell
-cc -shared -fPIC bar.c -o libbar.so
-cc -shared -fPIC foo.c -o libfoo.so -L. -lbar -Wl,-rpath,'$ORIGIN'
-```
-
-On macOS, use an install name with `@rpath` for `bar` and add `@loader_path` to
-the search path of `foo`:
-
-```shell
-cc -shared bar.c -o libbar.dylib -Wl,-install_name,@rpath/libbar.dylib
-cc -shared foo.c -o libfoo.dylib -L. -lbar -Wl,-rpath,@loader_path
-```
-
-On Windows, load `bar` before `foo`:
+same directory of the archive and load the dependencies first. In this example,
+`foo` depends on `bar`:
 
 ```clojure
-(ffi/load-library (artifact/file 'com.example/foo "bar.dll"))
-(ffi/load-library (artifact/file 'com.example/foo "foo.dll"))
+(ffi/load-library (artifact/file 'com.example/foo "libbar.dylib"))
+(ffi/load-library (artifact/file 'com.example/foo "libfoo.dylib"))
+```
+
+On Linux, this works with glibc if `bar` has a `SONAME`. To support musl as well,
+add `$ORIGIN` to the search path of `foo` when you build it:
+
+```shell
+cc -shared -fPIC foo.c -o libfoo.so -L. -lbar -Wl,-rpath,'$ORIGIN'
 ```
 
 ## Security
