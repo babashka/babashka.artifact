@@ -63,7 +63,7 @@ An example manifest for [raylib](https://github.com/raysan5/raylib):
 
 | Key | Value |
 |---|---|
-| `:url` | URL of a zip or tar.gz file, required |
+| `:url` | URL of a zip or tar.gz file, or `classpath:` and its path on the classpath, required |
 | `:sha256` | SHA-256 of that file in hex, required |
 | `:os` | `:macos`, `:linux` or `:windows`, optional |
 | `:arch` | `:aarch64` or `:x86_64`, optional |
@@ -110,6 +110,40 @@ Or from the shell:
 ```shell
 shasum -a 256 raylib-6.0_macos.tar.gz
 ```
+
+## Bundling binaries
+
+To distribute binaries inside a library or uberjar, put them in a zip or tar.gz
+file for each platform and add those files to the classpath:
+
+```text
+resources/META-INF/com.example/my-lib/linux-x86_64.zip
+resources/META-INF/com.example/my-lib/macos-aarch64.zip
+```
+
+Refer to each file with a `classpath:` URL:
+
+```clojure
+{:artifacts
+ [{:os :linux
+   :arch :x86_64
+   :url "classpath:META-INF/com.example/my-lib/linux-x86_64.zip"
+   :sha256 "..."
+   :file "libfoo.so"}]}
+```
+
+The `:sha256` is the hash of the zip or tar.gz file, not of the jar that contains
+it.
+
+The archive is checked, unpacked and cached in the same way as a download. All
+files in an archive share one hash and one cache directory, so the archive is
+unpacked only once if you use several files from it.
+
+We recommend a path that starts with `META-INF/<group>/<name>`, to avoid conflicts
+with other libraries in an uberjar.
+
+If a library bundles the archives of all platforms, every user downloads all of
+them. For big binaries, we recommend an `https:` URL.
 
 ## Publishing binaries
 

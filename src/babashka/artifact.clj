@@ -146,24 +146,43 @@
       (when-not (zero? exit)
         (throw (ex-info (str "tar failed: " (str/trim out)) {:exit exit :out out}))))))
 
+(def ^:private classpath-prefix "classpath:")
+
+(defn- classpath-url? [url]
+  (str/starts-with? url classpath-prefix))
+
+(defn- resolve-url ^URL [sym url]
+  (if (classpath-url? url)
+    (let [path (subs url (count classpath-prefix))]
+      (or (.getResource (clojure.lang.RT/baseLoader) path)
+          (throw (ex-info (format "No file %s on the classpath for %s" path sym)
+                          {:name sym :url url}))))
+    (URL. url)))
+
 (defn- install! [sym {:keys [url] expected :sha256} dir]
   (fs/create-dirs (fs/parent dir))
   (let [tmp (fs/create-temp-dir {:dir (fs/parent dir) :prefix ".install"})]
     (try
       (let [archive (fs/path tmp "artifact")
-            out (fs/path tmp "out")]
-        (binding [*out* *err*]
-          (println (format "Downloading %s from %s" sym url)))
-        (with-open [in (.openStream (URL. url))]
+            out (fs/path tmp "out")
+            resolved (resolve-url sym url)
+            classpath? (classpath-url? url)
+            source (if classpath? (format "%s (%s)" url resolved) url)
+            data (cond-> {:name sym :url url}
+                   classpath? (assoc :resolved-url (str resolved)))]
+        (when-not classpath?
+          (binding [*out* *err*]
+            (println (format "[babashka.artifact] Downloading %s from %s" sym url))))
+        (with-open [in (.openStream resolved)]
           (io/copy in (fs/file archive)))
         (let [actual (sha256 archive)]
           (when-not (= (str/lower-case expected) actual)
-            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" url expected actual)
-                            {:name sym :url url :expected expected :actual actual}))))
+            (throw (ex-info (format "Wrong SHA-256 for %s: expected %s, got %s" source expected actual)
+                            (assoc data :expected expected :actual actual)))))
         (case (archive-format archive)
           :zip (unzip archive out)
           :tar.gz (untar archive out)
-          (throw (ex-info (str "Not a zip or tar.gz file: " url) {:name sym :url url})))
+          (throw (ex-info (str "Not a zip or tar.gz file: " source) data)))
         (try
           (fs/move out dir {:atomic-move true})
           (catch IOException e
@@ -185,10 +204,11 @@
   sym names a manifest on the classpath.
   Uses the first manifest entry that matches the platform.
   Downloads and unpacks the artifact if it is not in the cache.
+  Reads the artifact from the classpath if :url starts with classpath:.
   opts may hold :os, :arch and :libc to select another platform.
   Throws if the classpath holds no manifest or conflicting manifests for sym, if
-  no entry matches the platform, if the download does not match :sha256, or if
-  it is not a zip or tar.gz file."
+  no entry matches the platform, if a classpath: URL is not on the classpath, if
+  the archive does not match :sha256, or if it is not a zip or tar.gz file."
   ([sym] (directory sym nil))
   ([sym opts]
    (:dir (fetch sym opts))))

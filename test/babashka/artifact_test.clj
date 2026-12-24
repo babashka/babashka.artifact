@@ -180,6 +180,46 @@
       (testing "an upper-case :sha256 matches"
         (is (fs/directory? (directory-with (str/upper-case (artifact/sha256 zip)))))))))
 
+(deftest classpath-url-test
+  (fs/with-temp-dir [tmp {}]
+    (let [path "META-INF/com.example/bundled/lib.zip"
+          url (str "classpath:" path)
+          sha (artifact/sha256 (io/file (io/resource path)))
+          directory-with (fn [url sha]
+                           (with-manifests tmp [(write-manifest (fs/path tmp "a")
+                                                                [{:url url :sha256 sha}])]
+                             #(artifact/directory 'com.example/lib)))]
+      (testing "a wrong :sha256 of a classpath: URL throws with the resolved URL and leaves the cache empty"
+        (let [e (try (directory-with url (str/join (repeat 64 "0")))
+                     (catch ExceptionInfo e e))
+              resolved (str (io/resource path))]
+          (is (str/starts-with? (ex-message e)
+                                (format "Wrong SHA-256 for %s (%s): expected 0000" url resolved)))
+          (is (= {:url url :resolved-url resolved}
+                 (select-keys (ex-data e) [:url :resolved-url]))))
+        (is (empty? (cached tmp))))
+      (testing "an absent classpath: URL throws and leaves the cache empty"
+        (is (thrown-with-msg? ExceptionInfo #"No file absent.zip on the classpath for com.example/lib"
+                              (directory-with "classpath:absent.zip" sha)))
+        (is (empty? (cached tmp))))
+      (testing "directory unpacks a classpath: URL to the cache"
+        (let [dir (directory-with url sha)]
+          (is (= sha (fs/file-name dir)))
+          (is (= "hello" (slurp (fs/file dir "lib.txt"))))))
+      (testing "directory returns a cached artifact for an absent classpath: URL"
+        (is (fs/directory? (directory-with "classpath:absent.zip" sha)))))))
+
+(deftest download-message-test
+  (fs/with-temp-dir [tmp {}]
+    (let [zip (write-zip (fs/path tmp "lib.zip") {"lib.txt" "hello"})
+          {:keys [url] :as art} (entry zip nil)
+          err (java.io.StringWriter.)]
+      (testing "a download prints [babashka.artifact], the symbol and the URL to *err*"
+        (with-manifests tmp [(write-manifest (fs/path tmp "a") [art])]
+          #(binding [*err* err] (artifact/directory 'com.example/lib)))
+        (is (= (str "[babashka.artifact] Downloading com.example/lib from " url)
+               (str/trim (str err))))))))
+
 (deftest zip-entry-test
   (testing "a zip entry outside the target directory throws and leaves the cache empty"
     (fs/with-temp-dir [tmp {}]
