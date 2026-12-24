@@ -22,7 +22,7 @@ for any purpose.
 Add the library to `bb.edn` or `deps.edn`:
 
 ```clojure
-{:deps {org.babashka/artifact {:mvn/version "0.1.1"}}}
+{:deps {org.babashka/artifact {:mvn/version "0.1.2"}}}
 ```
 
 ## Declaring an artifact
@@ -161,7 +161,7 @@ separate tags:
 
 | Tag | Release |
 |---|---|
-| `v0.1.1` | version 0.1.1 of the library |
+| `v0.1.2` | version 0.1.2 of the library |
 | `native-0.9.27-1` | binaries of upstream version 0.9.27, build number 1 |
 
 These steps illustrate how to do this with GitHub Releases:
@@ -183,7 +183,7 @@ These steps illustrate how to do this with GitHub Releases:
      -D resources/META-INF/babashka/artifacts/com.example/my-lib
    ```
 
-6. Test the library with the new binaries and tag it, such as `v0.1.1`.
+6. Test the library with the new binaries and tag it, such as `v0.1.2`.
 
 If the binaries did not change, only do the last step.
 

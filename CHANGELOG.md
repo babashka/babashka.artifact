@@ -2,7 +2,7 @@
 
 [babashka.artifact](https://github.com/babashka/babashka.artifact): download and cache platform-specific binaries for Clojure libraries
 
-## Unreleased
+## 0.1.2
 
 - Read an archive from the classpath if `:url` starts with `classpath:`
 - Start the `Downloading` message with `[babashka.artifact]`
